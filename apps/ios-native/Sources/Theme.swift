@@ -158,6 +158,23 @@ extension View {
     }
 }
 
+// Search field that lives in the content. Pages inside a swipeable container cannot own the navigation bar's search.
+struct InlineSearchField: View {
+    @Binding var text: String
+    let prompt: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(prompt, text: $text).autocorrectionDisabled().submitLabel(.search)
+            if !text.isEmpty { Button("Clear search", systemImage: "xmark.circle.fill") { text = "" }.labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain) }
+        }.padding(.horizontal, 14).frame(minHeight: 44).glassEffect(.regular, in: .capsule)
+    }
+}
+
+extension View {
+    @ViewBuilder func unless<Changed: View>(_ skip: Bool, _ change: (Self) -> Changed) -> some View { if skip { self } else { change(self) } }
+}
+
 struct RowGroup<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @ViewBuilder var content: Content

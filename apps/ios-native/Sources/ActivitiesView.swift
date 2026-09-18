@@ -37,6 +37,9 @@ struct ActivitiesView: View {
     }
     var body: some View {
         List {
+            if embedded {
+                InlineSearchField(text: $query, prompt: "Search by asset").listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
             Section {
                 HStack {
                     VStack(alignment: .leading, spacing: 6) {
@@ -60,7 +63,8 @@ struct ActivitiesView: View {
                             .buttonStyle(.plain)
                             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                             .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                            .swipeActions { Button("Delete", role: .destructive) { deleting = activity } }
+                            // Inside the swipeable Portfolio pages a row swipe would fight the page swipe; delete stays in the context menu.
+                            .swipeActions { if !embedded { Button("Delete", role: .destructive) { deleting = activity } } }
                             .contextMenu {
                                 Button("Edit transaction", systemImage: "pencil") { editing = activity }
                                 Button("Delete transaction", systemImage: "trash", role: .destructive) { deleting = activity }
@@ -81,9 +85,9 @@ struct ActivitiesView: View {
         }
         .listStyle(.plain).listSectionSpacing(.compact).environment(\.defaultMinListHeaderHeight, 32).scrollContentBackground(.hidden).background(canvas).tint(accent)
         .leadingPageTitle("Activities", enabled: !embedded)
-        .searchable(text: $query, prompt: "Search by asset")
+        .unless(embedded) { $0.searchable(text: $query, prompt: "Search by asset") }
         .toolbar {
-            if accountID == nil {
+            if accountID == nil && !embedded {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Filter accounts", systemImage: selectedAccount.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
                         Picker("Account", selection: $selectedAccount) {
@@ -93,7 +97,7 @@ struct ActivitiesView: View {
                     }
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) { Button("Add transaction", systemImage: "plus") { adding = true } }
+            if !embedded { ToolbarItem(placement: .topBarTrailing) { Button("Add transaction", systemImage: "plus") { adding = true } } }
         }
         .task(id: "\(model.revision)|\(query)|\(scope)") {
             do { try await Task.sleep(for: .milliseconds(250)) } catch { return }

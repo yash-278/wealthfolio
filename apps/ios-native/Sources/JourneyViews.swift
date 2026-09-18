@@ -4,31 +4,53 @@ import SwiftUI
 struct PortfolioView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @State private var filterAccount = ""
+    @State private var addingAccount = false
     var body: some View {
         @Bindable var model = model
-        Group {
-            switch model.portfolioSection {
-            case "Activity": ActivitiesView(embedded: true)
-            case "Accounts": AccountsList()
-            default: HoldingsView(embedded: true)
-            }
+        let palette = ThemeStore.shared.palette(scheme)
+        // Real pages, so the sections swipe. The bar's items live here rather than in the pages:
+        // that keeps the switcher in one place whichever page is showing.
+        TabView(selection: $model.portfolioSection) {
+            HoldingsView(embedded: true).tag("Holdings")
+            ActivitiesView(accountID: filterAccount.isEmpty ? nil : filterAccount, embedded: true).tag("Activity")
+            AccountsList().tag("Accounts")
         }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .ignoresSafeArea(.container, edges: .bottom)
+        // Pages do not inherit the bars' insets, so clear the switcher above and the tab bar below by hand.
+        .contentMargins(.top, 34, for: .scrollContent)
+        .contentMargins(.bottom, 100, for: .scrollContent)
+        .background(palette.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Section", selection: $model.portfolioSection) {
+            ToolbarItem(placement: .topBarLeading) {
+                Picker("Section", selection: $model.portfolioSection.animation(.smooth)) {
                     ForEach(["Holdings", "Activity", "Accounts"], id: \.self) { Text($0).tag($0) }
-                }.pickerStyle(.segmented).frame(minWidth: 260)
+                }.pickerStyle(.segmented).frame(width: 270)
+            }.sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .topBarTrailing) {
+                switch model.portfolioSection {
+                case "Activity":
+                    Menu("Filter accounts", systemImage: filterAccount.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+                        Picker("Account", selection: $filterAccount) {
+                            Text("All accounts").tag("")
+                            ForEach(model.accounts) { Text($0["name"].text).tag($0.id) }
+                        }
+                    }
+                case "Accounts": Button("Add account", systemImage: "plus") { addingAccount = true }
+                default: EmptyView()
+                }
             }
         }
-        .tint(ThemeStore.shared.palette(scheme).accent)
+        .sheet(isPresented: $addingAccount) { NavigationStack { AccountEditor() } }
+        .tint(palette.accent)
     }
 }
 
 struct AccountsList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
-    @State private var adding = false
     var body: some View {
         let palette = ThemeStore.shared.palette(scheme)
         List {
@@ -47,11 +69,9 @@ struct AccountsList: View {
                     }.padding(.vertical, 6)
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
-            if model.accounts.isEmpty { ContentUnavailableView("No accounts", systemImage: "wallet.bifold", description: Text("Add an account to start tracking.")) .listRowBackground(Color.clear) }
+            if model.accounts.isEmpty { ContentUnavailableView("No accounts", systemImage: "wallet.bifold", description: Text("Add an account to start tracking.")).listRowBackground(Color.clear) }
         }
         .listStyle(.plain).scrollContentBackground(.hidden).background(palette.canvas)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add account", systemImage: "plus") { adding = true } } }
-        .sheet(isPresented: $adding) { NavigationStack { AccountEditor() } }
     }
 }
 

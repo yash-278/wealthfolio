@@ -12,23 +12,24 @@ struct HoldingsView: View {
     @State private var query = ""
     var body: some View {
         List {
+            if embedded { InlineSearchField(text: $query, prompt: "Search holdings").listRowBackground(Color.clear).listRowSeparator(.hidden) }
             if let error { Text(error).foregroundStyle(.red) }
             ForEach(rows.filter { query.isEmpty || $0["instrument"]["symbol"].text.localizedCaseInsensitiveContains(query) || $0["instrument"]["name"].text.localizedCaseInsensitiveContains(query) }) { holding in
                 NavigationLink { HoldingDetailView(holding: holding) } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: holding["instrument"]["symbol"].text.isEmpty ? "banknote" : "chart.line.uptrend.xyaxis")
+                        Image(systemName: holding["instrument"]["symbol"].text.isEmpty || holding["holdingType"].text == "cash" ? "banknote" : "chart.line.uptrend.xyaxis")
                             .foregroundStyle(palette.accent).frame(width: 42, height: 42)
                             .background(palette.accent.opacity(0.1), in: .rect(cornerRadius: 12)).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 5) {
                             Text(holding["instrument"]["symbol"].text.isEmpty ? "Cash" : holding["instrument"]["symbol"].text).font(.body.weight(.medium))
-                            Text(holding["instrument"]["name"].text).font(.caption).foregroundStyle(.secondary)
+                            if !holding["instrument"]["name"].text.isEmpty { Text(holding["instrument"]["name"].text).font(.caption).foregroundStyle(.secondary) }
                         }; Spacer()
                         Text(money(holding["marketValue"]["base"], currency: holding["baseCurrency"].text, hidden: model.hideBalances)).font(.subheadline.weight(.semibold)).monospacedDigit()
                     }.padding(.vertical, 10)
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if rows.isEmpty && error == nil { ContentUnavailableView("No holdings", systemImage: "briefcase") }
-        }.listStyle(.plain).scrollContentBackground(.hidden).background(palette.canvas).tint(palette.accent).leadingPageTitle("Holdings", enabled: !embedded).searchable(text: $query)
+        }.listStyle(.plain).scrollContentBackground(.hidden).background(palette.canvas).tint(palette.accent).leadingPageTitle("Holdings", enabled: !embedded).unless(embedded) { $0.searchable(text: $query) }
         .task(id: model.revision) { await load() }.refreshable { await load() }
     }
     private func load() async {

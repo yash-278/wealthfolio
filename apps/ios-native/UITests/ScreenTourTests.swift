@@ -48,8 +48,10 @@ final class ScreenTourTests: XCTestCase {
         app.buttons["Portfolio"].tap(); capture("Holdings")
         let holding = app.buttons.containing(NSPredicate(format: "label CONTAINS 'AAPL'")).firstMatch
         if holding.waitForExistence(timeout: 5) { holding.tap(); capture("Holding"); back() }
-        app.buttons["Activity"].firstMatch.tap(); capture("Activity")
-        app.buttons["Accounts"].firstMatch.tap(); capture("Accounts")
+        // The sections are pages: swipe through them, then jump back with the switcher.
+        app.swipeLeft(); capture("Activity")
+        app.swipeLeft(); capture("Accounts")
+        app.buttons["Holdings"].firstMatch.tap(); capture("Holdings again")
 
         app.buttons["Plan"].tap(); capture("Plan")
         app.buttons["Ask"].tap(); capture("Ask")

@@ -59,9 +59,10 @@ struct AppTabs: View {
         .overlay(alignment: .bottomTrailing) {
             if !model.barHidden {
                 Button { model.adding = AddRequest() } label: {
-                    Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(palette.onAccent)
+                    // A translucent tint keeps this glass: what scrolls behind still shows through, as it does under the tab bar.
+                    Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(.white)
                         .frame(width: addSize, height: addSize).contentShape(.circle)
-                        .glassEffect(.regular.tint(palette.accent).interactive(), in: .circle)
+                        .glassEffect(.regular.tint(palette.accent.opacity(0.55)).interactive(), in: .circle)
                 }.buttonStyle(.plain).accessibilityLabel("Add")
                     .padding(.trailing, 20).padding(.bottom, 21)
                     .ignoresSafeArea(.container, edges: .bottom).ignoresSafeArea(.keyboard)
