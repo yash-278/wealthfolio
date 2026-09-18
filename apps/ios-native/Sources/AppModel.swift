@@ -92,7 +92,7 @@ import Observation
     }
 }
 
-enum AppTab: Hashable { case today, portfolio, plan, ask }
+enum AppTab: Hashable { case today, portfolio, plan, ask, add }
 
 struct AddRequest: Identifiable {
     let id = UUID()

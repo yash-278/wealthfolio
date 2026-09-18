@@ -46,13 +46,16 @@ struct AppTabs: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         @Bindable var model = model
-        TabView(selection: $model.tab) {
+        // Add sits in the bar but is never a destination: choosing it opens the add flow and the tab stays put.
+        let selection = Binding(get: { model.tab }, set: { if $0 == .add { model.adding = AddRequest() } else { model.tab = $0 } })
+        TabView(selection: selection) {
             Tab("Today", systemImage: "sun.max", value: AppTab.today) { NavigationStack { TodayView() } }
             Tab("Portfolio", systemImage: "chart.pie", value: AppTab.portfolio) { NavigationStack { PortfolioView() } }
+            Tab("Add", systemImage: "plus.circle.fill", value: AppTab.add) { AmbientBackdrop() }
             Tab("Plan", systemImage: "target", value: AppTab.plan) { NavigationStack { PlanView() } }
             Tab("Ask", systemImage: "sparkles", value: AppTab.ask) { NavigationStack { AssistantView() } }
         }
-        // The bar above the tabs is always in reach: a contextual prompt on the left, add on the right.
+        // The bar above the tabs carries whatever needs attention, or a prompt to ask.
         .tabViewBottomAccessory {
             HStack(spacing: 8) {
                 if model.captureReviews > 0 {
@@ -66,10 +69,7 @@ struct AppTabs: View {
                             .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                     }.buttonStyle(.plain)
                 }
-                Button { model.adding = AddRequest() } label: {
-                    Image(systemName: "plus").font(.body.weight(.bold)).frame(width: 30, height: 30)
-                }.buttonStyle(.glassProminent).buttonBorderShape(.circle).accessibilityLabel("Add")
-            }.padding(.leading, 16).padding(.trailing, 6)
+            }.padding(.horizontal, 16)
         }
         .sheet(item: $model.adding) { AddFlow(request: $0) }
         .tint(ThemeStore.shared.palette(scheme).accent)

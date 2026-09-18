@@ -115,23 +115,36 @@ extension Color {
     }
 }
 
-// Soft colour field behind glass. Liquid Glass needs something to refract; the
-// mood follows the day so the app feels different when you come back.
+// Colour field behind glass. Liquid Glass needs something to refract; the mood
+// follows the day so the app feels different when you come back. Colour pools at
+// the top and settles into the canvas lower down, so lists stay easy to read.
 struct AmbientBackdrop: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var down = false
     var body: some View {
         let palette = ThemeStore.shared.palette(scheme)
-        let colors = down ? palette.ambientDown : palette.ambientUp
-        GeometryReader { box in
-            ZStack {
-                palette.canvas
-                Circle().fill(colors[0]).frame(width: box.size.width * 0.9).position(x: box.size.width * 0.15, y: box.size.height * 0.12)
-                Circle().fill(colors[1]).frame(width: box.size.width * 0.8).position(x: box.size.width * 0.95, y: box.size.height * 0.34)
-                Circle().fill(colors[2]).frame(width: box.size.width).position(x: box.size.width * 0.25, y: box.size.height * 0.82)
-            }.blur(radius: 70).opacity(scheme == .dark ? 0.55 : 0.9)
-                .background(palette.canvas)
-        }.ignoresSafeArea().animation(.smooth(duration: 0.8), value: down).accessibilityHidden(true)
+        let tones = down ? palette.ambientDown : palette.ambientUp
+        let canvas = palette.canvas
+        // Dark mode keeps the glow low so text contrast holds.
+        let depth = scheme == .dark ? 0.42 : 0.0
+        let glow = tones.map { $0.mix(with: canvas, by: depth) }
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate / 9
+            let drift = Float(sin(t)) * 0.06, sway = Float(cos(t * 0.8)) * 0.05
+            MeshGradient(width: 3, height: 4, points: [
+                [0, 0], [0.5, 0], [1, 0],
+                [0, 0.28 + sway], [0.52 + drift, 0.3 - sway], [1, 0.24 + drift],
+                [0, 0.62 - drift], [0.46 - sway, 0.66 + drift], [1, 0.6 + sway],
+                [0, 1], [0.5, 1], [1, 1],
+            ], colors: [
+                glow[0], glow[0].mix(with: glow[1], by: 0.5), glow[1],
+                glow[2].mix(with: glow[0], by: 0.4), glow[1].mix(with: canvas, by: 0.35), glow[1].mix(with: canvas, by: 0.2),
+                canvas.mix(with: glow[2], by: 0.45), canvas.mix(with: glow[0], by: 0.18), canvas.mix(with: glow[1], by: 0.3),
+                canvas, canvas.mix(with: glow[2], by: 0.22), canvas,
+            ], smoothsColors: true)
+        }
+        .ignoresSafeArea().animation(.smooth(duration: 0.8), value: down).accessibilityHidden(true)
     }
 }
 

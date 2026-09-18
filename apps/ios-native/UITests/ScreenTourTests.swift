@@ -24,7 +24,7 @@ final class ScreenTourTests: XCTestCase {
 
         // Add in seconds: cash first, then a purchase.
         add("Added cash", keys: ["5", "0", "0", "0", "0", "0"], shot: "Add cash")
-        app.buttons["Add"].firstMatch.tap()
+        app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.buttons["Bought"].waitForExistence(timeout: 5)); capture("What happened")
         app.buttons["Bought"].tap()
         let search = app.textFields.firstMatch
@@ -64,7 +64,7 @@ final class ScreenTourTests: XCTestCase {
     }
 
     private func add(_ intent: String, keys: [String], shot: String) {
-        app.buttons["Add"].firstMatch.tap()
+        app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.buttons[intent].waitForExistence(timeout: 5), intent)
         app.buttons[intent].tap()
         for key in keys { app.buttons[key].tap() }
