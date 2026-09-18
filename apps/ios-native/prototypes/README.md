@@ -43,5 +43,10 @@ Open http://127.0.0.1:8766/journeys-prototype.html (same server as above).
 3. Own a holding: price chart with own trades marked, history editable in
    place, glass Buy more / Sell / Dividend bar.
 
-Proposed tabs: Today, Portfolio, Plan, Ask, plus the detached +. Plan and Ask
-are stubs in this round. Synthetic data, in-memory state. Verdict pending.
+Proposed tabs: Today, Portfolio, Plan, Ask, plus the detached +. Ask is still
+a stub. Synthetic data, in-memory state.
+
+Verdict (Yash, 2026-09-18): go with this design. Hero label is "Since Tuesday"
+(weekday / "this morning" / "yesterday" / date), not "Since you last looked".
+Plan tab added after approval: on-track summary with net worth, goals with pace
+and keypad target editing, month spending.

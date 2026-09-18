@@ -204,7 +204,13 @@ const INTENTS = [
   { k:'DIVIDEND', l:'Got paid', ico:'coins', c:'var(--up)', asset:1 }, { k:'DEPOSIT', l:'Added cash', ico:'inbox', c:'var(--up)' },
   { k:'WITHDRAWAL', l:'Took out', ico:'out', c:'var(--down)' }, { k:'TRANSFER', l:'Moved', ico:'swap', c:'var(--purple)' },
 ];
-const intent = k => INTENTS.find(i => i.k === k);
+const intent = k => INTENTS.find(i => i.k === k) || { k, l: 'Target', ico: 'target', c: 'var(--accent)' };
+const G = [
+  { id:1, n:'House deposit', target:4000000, saved:2480000, by:'Dec 2028', pace:14000, c:'var(--accent)' },
+  { id:2, n:'Emergency fund', target:600000, saved:552000, by:'Mar 2027', pace:3000, c:'var(--blue)' },
+  { id:3, n:'Japan trip', target:350000, saved:98000, by:'Apr 2027', pace:-22000, c:'var(--amber)' },
+];
+const OTHER = { assets: 5200000, debts: 1860000 };
 
 /* ---------------- charts ---------------- */
 function series(n, seed, drift) { let v = 100, a = []; for (let i = 0; i < n; i++) { seed = (seed * 9301 + 49297) % 233280; v += (seed / 233280 - .5 + drift) * 3; a.push(v); } return a; }
@@ -213,7 +219,7 @@ function chart(data, { h = 150, color = 'var(--accent)', marker, dots = [], id =
   const line = data.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
   const m = marker != null ? `<line x1="${X(marker)}" x2="${X(marker)}" y1="4" y2="${h}" stroke="var(--muted)" stroke-dasharray="3 4" opacity=".7"/>
     <rect x="${X(marker)}" y="0" width="${w - X(marker)}" height="${h}" fill="${color}" opacity=".07"/>
-    <text x="${X(marker) + 6}" y="13" font-size="10.5" fill="var(--muted)" font-weight="600">SINCE TUE</text>` : '';
+    <text x="${X(marker) + 6}" y="13" font-size="10.5" fill="var(--muted)" font-weight="600">TUE</text>` : '';
   const ds = dots.map(d => `<circle cx="${X(d.i)}" cy="${Y(data[d.i])}" r="6.5" fill="var(--canvas)" stroke="${d.c}" stroke-width="2.5"/>`).join('');
   return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;display:block;overflow:visible"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="${color}" stop-opacity=".38"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
@@ -237,7 +243,7 @@ function Today() {
     <button class="glass circle" data-a="hide">${ic('eye')}</button><button class="glass circle" data-a="todo" data-v="Settings, sync, export live behind this avatar">${ic('gear')}</button></div>
 
   <div class="glass card" style="padding:22px 22px 16px">
-    <div class="small muted" style="font-weight:600">Since you last looked · Tuesday</div>
+    <div class="small" style="font-weight:650">Since Tuesday <span class="muted" style="font-weight:500">· your last visit</span></div>
     <div class="hero-num num ${since < 0 ? 'dn' : 'up'}" style="margin:6px 0 2px">${signed(since)}</div>
     <div class="row small"><span class="pill ${since < 0 ? 'dn' : 'up'}" style="padding:3px 9px;background:color-mix(in srgb,currentColor 14%,transparent)">${ic(since < 0 ? 'down' : 'up','width:14px;height:14px')}${pct(sp)}</span>
       <span class="muted">Portfolio <b class="num" style="color:var(--ink)">${money(total())}</b></span></div>
@@ -257,9 +263,9 @@ function Today() {
     <span class="tile" style="--c:${f.c};border-radius:50%">${ic(f.ico)}</span><span class="grow"><b>${f.t}</b><br><span class="small muted">${f.d}</span></span><span class="tiny muted">${f.w}</span></button>`).join('')}</div>
 
   <div class="h">Where you're headed</div>
-  <button class="glass card tap row" style="width:100%;text-align:left" data-a="todo" data-v="Goal detail: pace line, contributions, edit target — next round">
+  <button class="glass card tap row" style="width:100%;text-align:left" data-a="tab" data-v="plan">
     ${ring(.62)}<span class="grow"><b>House deposit</b><br><span class="small muted">62% of ${money(4000000)} · <span class="up">${money(14000)} ahead of pace</span></span></span>${ic('chev','opacity:.4')}</button>
-  <button class="glass card tap row" style="width:100%;text-align:left" data-a="todo" data-v="Spending month view — next round">
+  <button class="glass card tap row" style="width:100%;text-align:left" data-a="tab" data-v="plan">
     ${ring(.71, 'var(--amber)')}<span class="grow"><b>September spending</b><br><span class="small muted">${money(48200)} of usual ${money(68000)} · 12 days left</span></span>${ic('chev','opacity:.4')}</button>`;
 }
 
@@ -300,9 +306,34 @@ function Holding(s) {
     <b class="num">${money(t.qty ? t.qty * t.price : t.price)}</b>${ic('pencil','opacity:.35;width:16px;height:16px')}</button>`; }).join('')}</div>`;
 }
 
+function Plan() {
+  const assets = total() + OTHER.assets, nw = assets - OTHER.debts, days = [2.1,.4,3.8,1.2,.9,6.4,2.2,1.1,.3,4.9,1.8,2.6,.7,5.2,1.4,2.9,3.3,4.1];
+  const onTrack = G.filter(g => g.pace >= 0).length, mx = Math.max(...days);
+  return `<div class="title">Plan</div>
+  <div class="glass card"><div class="small muted" style="font-weight:600">Are you on track?</div>
+    <div style="font-size:24px;font-weight:700;letter-spacing:-.01em;margin:4px 0 12px">${onTrack} of ${G.length} goals on pace</div>
+    <div class="row small"><span class="grow muted">Net worth</span><b class="num" style="font-size:19px">${money(nw)}</b></div>
+    <div class="row" style="gap:3px;height:9px;margin:10px 0 8px"><i style="flex:${assets};height:100%;border-radius:5px;background:var(--accent)"></i><i style="flex:${OTHER.debts};height:100%;border-radius:5px;background:var(--down)"></i></div>
+    <div class="row tiny muted"><span class="grow">Assets <b class="num" style="color:var(--ink)">${money(assets)}</b></span><span>Owed <b class="num" style="color:var(--ink)">${money(OTHER.debts)}</b></span></div></div>
+
+  <div class="h">Goals · tap to change target</div>
+  ${G.map(g => `<button class="glass card tap row ${S.flashId === 'g' + g.id ? 'newflash' : ''}" style="width:100%;text-align:left;padding:16px 18px;margin-bottom:10px" data-a="goal" data-v="${g.id}">
+    ${ring(Math.min(g.saved / g.target, 1), g.c)}<span class="grow"><span class="row"><b class="grow">${g.n}</b><span class="tiny muted">by ${g.by}</span></span>
+    <span class="small muted num">${money(g.saved)} of ${money(g.target)}</span><br>
+    <span class="small ${g.pace < 0 ? 'dn' : 'up'}" style="font-weight:600">${g.pace < 0 ? money(g.pace) + ' behind pace' : money(g.pace) + ' ahead of pace'}</span></span></button>`).join('')}
+  <button class="tap row" style="width:100%;padding:14px 18px;border-radius:24px;border:1.5px dashed var(--line);color:var(--muted);font-weight:600;justify-content:center" data-a="todo" data-v="New goal: name → target on the keypad → date. Same three-step shape as adding a transaction.">${ic('plus')}New goal</button>
+
+  <div class="h">September spending</div>
+  <div class="glass card"><div class="row"><div class="grow"><div class="hero-num num" style="font-size:32px">${money(48200)}</div>
+    <div class="small muted">usually ${money(68000)} by month end · <span class="up">on a light month</span></div></div>${ring(.71, 'var(--amber)', 48)}</div>
+    <div class="row" style="align-items:flex-end;gap:4px;height:64px;margin-top:16px">${days.map((d, i) => `<i style="flex:1;height:${d / mx * 100}%;border-radius:4px;background:${d > 4.5 ? 'var(--amber)' : 'var(--accent)'};opacity:${i === days.length - 1 ? 1 : .55}"></i>`).join('')}
+      ${Array(12).fill('<i style="flex:1;height:3px;border-radius:2px;background:var(--line)"></i>').join('')}</div>
+    <div class="row tiny muted" style="margin-top:6px"><span class="grow">1 Sep</span><span>30 Sep</span></div></div>
+  <div class="list"><button class="tap" data-a="add" data-v="WITHDRAWAL"><span class="tile" style="--c:var(--down);border-radius:50%">${ic('out')}</span><span class="grow"><b>Log spending</b><br><span class="small muted">Or paste the bank SMS from +</span></span>${ic('chev','opacity:.4')}</button></div>`;
+}
+
 const Stub = name => `<div class="title">${name}</div><div class="glass card"><b>Not in this round.</b><p class="muted small" style="margin:8px 0 0">${name === 'Plan'
-  ? 'Goals, spending and net worth merge here as one “am I on track?” surface. Today already previews it under “Where you’re headed”.'
-  : 'The assistant keeps its own tab for long threads, but its real entry points are contextual: “Ask why” on Today, the sparkle on a holding.'}</p></div>`;
+  ? '' : 'The assistant keeps its own tab for long threads, but its real entry points are contextual: “Ask why” on Today, the sparkle on a holding.'}</p></div>`;
 
 /* ---------------- sheets ---------------- */
 function AddSheet() {
@@ -318,10 +349,10 @@ function AddSheet() {
     <div class="row field" style="margin-bottom:12px;gap:8px"><span class="muted">Search stocks, funds, crypto…</span></div>
     <div class="list">${H.map(x => `<button class="tap" data-a="asset" data-v="${x.s}"><span class="tile" style="--c:${x.c}">${x.s.slice(0,2)}</span><span class="grow"><b>${x.n}</b><br><span class="small muted num">You hold ${x.qty.toLocaleString('en-IN')}</span></span><span class="num muted">${inr(x.price, x.price < 1000 ? 1 : 0)}</span></button>`).join('')}</div>`;
   if (f.step === 'amount') { const q = +f.qty || 0, p = +f.price || 0, tot = I.qty ? q * p : p, ok = I.qty ? q > 0 && p > 0 : p > 0;
-    return head(`${f.editId ? 'Edit · ' : ''}${I.l}${h ? ' ' + h.n : ''}`, '', f.editId ? null : (I.asset ? 'asset' : 'intent')).replace('<p class="sub muted small"></p>', '') + `
+    return head(f.title || `${f.editId ? 'Edit · ' : ''}${I.l}${h ? ' ' + h.n : ''}`, '', f.editId ? null : (I.asset ? 'asset' : 'intent')).replace('<p class="sub muted small"></p>', '') + `
     <div class="row" style="gap:8px;margin:12px 0 10px">${I.qty ? `<button class="field ${f.active === 'qty' ? 'on' : ''}" data-a="active" data-v="qty"><div class="tiny muted">Shares</div><div class="v num">${f.qty || '0'}</div></button>` : ''}
       <button class="field ${f.active === 'price' ? 'on' : ''}" data-a="active" data-v="price"><div class="tiny muted">${I.qty ? 'Price each · live' : 'Amount'}</div><div class="v num">₹${f.price || '0'}</div></button></div>
-    <div class="row small" style="gap:6px;flex-wrap:wrap"><span class="pill glass">${ic('bank','width:15px;height:15px')}Zerodha</span><span class="pill glass">${ic('cal','width:15px;height:15px')}${f.date || 'Today'}</span>
+    <div class="row small" style="gap:6px;flex-wrap:wrap">${f.kind === 'GOAL' ? '' : `<span class="pill glass">${ic('bank','width:15px;height:15px')}Zerodha</span>`}<span class="pill glass">${ic('cal','width:15px;height:15px')}${f.date || 'Today'}</span>
       ${I.qty ? `<span class="grow right muted">Total <b class="num" style="color:var(--ink);font-size:17px">${inr(tot)}</b></span>` : ''}</div>
     <div class="keypad">${'1,2,3,4,5,6,7,8,9,.,0,⌫'.split(',').map(k => `<button class="tap num" data-a="key" data-v="${k}">${k === '⌫' ? ic('del','margin:auto;display:block') : k}</button>`).join('')}</div>
     <button class="cta glass tint tap" data-a="save" ${ok ? '' : 'disabled'}>${f.editId ? 'Save changes' : 'Save'}</button>
@@ -332,7 +363,7 @@ function AddSheet() {
   if (f.step === 'done') return `<div class="grab"></div><div class="check glass tint">${ic('check')}</div>
     <h3 style="text-align:center">${f.done.title}</h3><p class="sub muted small" style="text-align:center">${f.done.sub}</p>
     <div class="glass" style="border-radius:24px;padding:4px 18px">${f.done.rows.map(([k, a, b], i) => `<div class="impact" style="${i ? '' : 'border:0'}"><span class="k tiny muted">${k}</span><span class="num muted">${a}</span>${ic('chev','opacity:.5;width:16px')}<b class="num right">${b}</b></div>`).join('')}</div>
-    <div class="row" style="gap:8px"><button class="cta glass tap" data-a="again">Add another</button><button class="cta glass tint tap" data-a="finish">Done</button></div>`;
+    <div class="row" style="gap:8px">${f.done.title === 'Target updated' ? '' : `<button class="cta glass tap" data-a="again">Add another</button>`}<button class="cta glass tint tap" data-a="finish">Done</button></div>`;
   if (f.step === 'ask') return head('Why is it ' + (S.mood === 'up' ? 'up' : 'down') + '?', 'Assistant · answered from your data') + `
     <div class="glass" style="border-radius:24px;padding:16px;line-height:1.5">${S.mood === 'up'
       ? 'Most of the <b class="up">+₹18,420</b> since Tuesday is <b>HDFC Bank</b> (+₹9,240) after its results, plus the broad market lifting your <b>Nifty 50 ETF</b>. Infosys gave back ₹2,310. A ₹1,240 ITC dividend also landed.'
@@ -344,7 +375,7 @@ function AddSheet() {
 
 /* ---------------- render ---------------- */
 const $ = id => document.getElementById(id);
-function renderBase(anim) { $('base').innerHTML = `<div class="screen ${anim ? 'fade' : ''}">${{ today: Today, portfolio: Portfolio, plan: () => Stub('Plan'), ask: () => Stub('Ask') }[S.tab]()}</div>`; }
+function renderBase(anim) { $('base').innerHTML = `<div class="screen ${anim ? 'fade' : ''}">${{ today: Today, portfolio: Portfolio, plan: Plan, ask: () => Stub('Ask') }[S.tab]()}</div>`; }
 function renderStack(anim) { $('stack').style.pointerEvents = S.stack.length ? 'auto' : 'none';
   const keep = $('stack').firstElementChild?.scrollTop || 0;
   $('stack').innerHTML = S.stack.map(x => `<div class="screen pushed ${anim ? 'enter' : ''}"><div class="ambient" style="position:absolute;opacity:.35;height:700px"></div><div style="position:relative">${Holding(x)}</div></div>`).join('');
@@ -395,7 +426,10 @@ const A = {
   asset: v => { openAmount(S.sheet.kind, v); render({ base: false }); }, active: v => { S.sheet.active = v; S.sheet.fresh = true; render({ base: false }); },
   key: k => { const f = S.sheet, a = f.active; let s = f.fresh ? '' : f[a]; f.fresh = false;
     if (k === '⌫') s = s.slice(0, -1); else if (k === '.' ? !s.includes('.') : s.length < 9) s += k; f[a] = s; render({ base: false }); },
-  save: () => { const f = S.sheet, I = intent(f.kind), h = f.asset && hold(f.asset), q = +f.qty || 0, p = +f.price, before = h && { qty: h.qty, avg: h.avg, share: h.value / total() * 100 }, cash0 = S.cash;
+  goal: v => { const g = G.find(g => g.id == v); S.sheet = { step: 'amount', kind: 'GOAL', goalId: g.id, title: g.n + ' target', qty: '', price: String(g.target), active: 'price', fresh: true, date: 'by ' + g.by }; render({ base: false, sheet: 'anim' }); },
+  save: () => { if (S.sheet.kind === 'GOAL') { const g = G.find(g => g.id === S.sheet.goalId), old = g.target, p0 = g.saved / old; g.target = +S.sheet.price; S.flashId = 'g' + g.id;
+      S.sheet = { step: 'done', done: { title: 'Target updated', sub: g.n, rows: [['Target', inr(old), inr(g.target)], ['Progress', (p0 * 100).toFixed(0) + '%', Math.min(g.saved / g.target * 100, 100).toFixed(0) + '%']] } }; return render(); }
+    const f = S.sheet, I = intent(f.kind), h = f.asset && hold(f.asset), q = +f.qty || 0, p = +f.price, before = h && { qty: h.qty, avg: h.avg, share: h.value / total() * 100 }, cash0 = S.cash;
     if (f.editId) { const t = h.tx.find(t => t.id === f.editId), old = (t.qty || 1) * t.price; t.qty = q; t.price = p; S.cash += (t.type === 'BUY' ? 1 : -1) * (old - (q || 1) * p); S.flashId = t.id; }
     else { if (h) { const t = T(f.kind, q, p, 'Today'); h.tx.push(t); S.flashId = t.id; }
       S.cash += { BUY: -q * p, SELL: q * p, DIVIDEND: p, DEPOSIT: p, WITHDRAWAL: -p, TRANSFER: 0 }[f.kind];
