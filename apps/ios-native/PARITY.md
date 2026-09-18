@@ -43,3 +43,13 @@ walks these screens on a fresh simulator install with no portfolio data and
 attaches a screenshot of each; it passed on the iPhone 17 simulator in light
 appearance. Dark appearance, accessibility text sizes and a physical device were
 not reviewed.
+
+2026-09-18: Navigation rebuilt around journeys: Today, Portfolio (Holdings,
+Activity, Accounts), Plan and Ask, with add in the bar above the tabs. Colours
+come from theme tokens (`Sources/Theme.swift`) with presets, an accent override
+and an appearance setting. `UITests/ScreenTourTests.swift` now seeds an account,
+a deposit and a searched purchase through the add flow, then walks every tab and
+switches theme; it passed on the iPhone 18 Pro simulator in light appearance and
+needs network for symbol search. Installed on a physical iPhone 16 Pro but not
+reviewed there. Dark appearance and accessibility text sizes were not reviewed.
+`DashboardView` and `InsightsView` are no longer reachable.
