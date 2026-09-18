@@ -3,10 +3,12 @@ import Charts
 
 struct InsightPalette {
     let scheme: ColorScheme
-    var canvas: Color { scheme == .dark ? Color(red: 0.067, green: 0.106, blue: 0.125) : Color(red: 0.96, green: 0.975, blue: 0.98) }
-    var surface: Color { scheme == .dark ? Color(red: 0.11, green: 0.165, blue: 0.188) : .white }
-    var accent: Color { scheme == .dark ? Color(red: 0.62, green: 0.86, blue: 0.83) : Color(red: 0.16, green: 0.46, blue: 0.44) }
-    var blue: Color { scheme == .dark ? Color(red: 0.55, green: 0.76, blue: 1) : Color(red: 0.16, green: 0.38, blue: 0.66) }
+    // Kept as the call-site API for existing screens; values come from theme tokens.
+    @MainActor private var tokens: ThemePalette { ThemeStore.shared.palette(scheme) }
+    @MainActor var canvas: Color { tokens.canvas }
+    @MainActor var surface: Color { tokens.surface }
+    @MainActor var accent: Color { tokens.accent }
+    @MainActor var blue: Color { tokens.blue }
 }
 
 extension View {

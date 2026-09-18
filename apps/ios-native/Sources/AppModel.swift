@@ -20,6 +20,19 @@ import Observation
     var hideBalances = UserDefaults.standard.bool(forKey: "hideBalances") {
         didSet { UserDefaults.standard.set(hideBalances, forKey: "hideBalances") }
     }
+    // Navigation shared across tabs: Today links into Plan and Portfolio, and the add flow opens from anywhere.
+    var tab = AppTab.today
+    var portfolioSection = "Holdings"
+    var adding: AddRequest?
+    var captureReviews = 0
+    // When the user last left the app. Today measures change from here.
+    private(set) var previousVisit = UserDefaults.standard.object(forKey: "native.lastVisit") as? Date
+    func sceneChanged(active: Bool) {
+        let stored = UserDefaults.standard.object(forKey: "native.lastVisit") as? Date
+        // A short hop to another app is the same visit.
+        if active, let stored, Date.now.timeIntervalSince(stored) > 4 * 3600 { previousVisit = stored }
+        if !active { UserDefaults.standard.set(Date.now, forKey: "native.lastVisit") }
+    }
     var currency: String { settings["baseCurrency"].text }
     var connected: Bool { sync["connection"] != .null }
     private var refreshing = false
@@ -53,6 +66,7 @@ import Observation
                 return DashboardPoint(date: date, value: value)
             }.sorted { $0.date < $1.date }
             sync = try await engine.request("/native/sync/status")
+            captureReviews = (try? await engine.request("/api/v1/capture-reviews").values.count) ?? 0
             loaded = true
             revision += 1
         } catch { self.error = error.localizedDescription }
@@ -76,4 +90,12 @@ import Observation
         Task { await synchronize() }
         return result
     }
+}
+
+enum AppTab: Hashable { case today, portfolio, plan, ask }
+
+struct AddRequest: Identifiable {
+    let id = UUID()
+    var intent: AddIntent?
+    var holding: Record?
 }

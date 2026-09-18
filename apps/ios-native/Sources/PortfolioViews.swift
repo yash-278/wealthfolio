@@ -6,6 +6,7 @@ struct HoldingsView: View {
     private var palette: InsightPalette { InsightPalette(scheme: scheme) }
     @Environment(AppModel.self) private var model
     var accountID: String?
+    var embedded = false
     @State private var rows: [Record] = []
     @State private var error: String?
     @State private var query = ""
@@ -27,7 +28,7 @@ struct HoldingsView: View {
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if rows.isEmpty && error == nil { ContentUnavailableView("No holdings", systemImage: "briefcase") }
-        }.listStyle(.plain).scrollContentBackground(.hidden).background(palette.canvas).tint(palette.accent).leadingPageTitle("Holdings").searchable(text: $query)
+        }.listStyle(.plain).scrollContentBackground(.hidden).background(palette.canvas).tint(palette.accent).leadingPageTitle("Holdings", enabled: !embedded).searchable(text: $query)
         .task(id: model.revision) { await load() }.refreshable { await load() }
     }
     private func load() async {
@@ -42,7 +43,12 @@ struct HoldingDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     private var palette: InsightPalette { InsightPalette(scheme: scheme) }
-    let holding: Record
+    let opened: Record
+    init(holding: Record) { opened = holding }
+    @State private var history: [Record] = []
+    @State private var editing: Record?
+    // The list row this page opened with goes stale after an edit; follow the live holding.
+    private var holding: Record { model.holdings.first { $0["instrument"]["id"].text == opened["instrument"]["id"].text } ?? opened }
     var body: some View {
         List {
             Section {
@@ -55,7 +61,34 @@ struct HoldingDetailView: View {
             LabeledContent("Income", value: money(holding["income"]["base"], currency: holding["baseCurrency"].text, hidden: model.hideBalances))
             LabeledContent("As of", value: holding["asOfDate"].text)
             }.listRowBackground(palette.surface)
+            if !history.isEmpty {
+                Section("Your history") {
+                    ForEach(history) { activity in
+                        Button { editing = activity } label: { ActivityLine(activity: activity) }.buttonStyle(.plain)
+                            .listRowInsets(EdgeInsets())
+                    }
+                }.listRowBackground(palette.surface)
+            }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(palette.canvas).tint(palette.accent).leadingPageTitle(holding["instrument"]["symbol"].text.isEmpty ? "Cash" : holding["instrument"]["symbol"].text)
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom) {
+            if !holding["instrument"]["symbol"].text.isEmpty {
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Button { model.adding = AddRequest(intent: .buy, holding: holding) } label: { Label("Buy", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.glassProminent)
+                        Button { model.adding = AddRequest(intent: .sell, holding: holding) } label: { Text("Sell").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.glass)
+                        Button { model.adding = AddRequest(intent: .income, holding: holding) } label: { Text("Dividend").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.glass)
+                    }.font(.subheadline.weight(.semibold))
+                }.padding(.horizontal, Metrics.page).padding(.bottom, 8)
+            }
+        }
+        .task(id: model.revision) {
+            let symbol = holding["instrument"]["symbol"].text
+            guard !symbol.isEmpty else { return }
+            let body: JSONValue = .object(["page": .number(0), "pageSize": .number(50), "assetIdKeyword": .string(symbol), "sort": .object(["id": .string("date"), "desc": .bool(true)])])
+            history = (try? await model.engine.request("/api/v1/activities/search", method: "POST", body: body))?["data"].values.map(Record.init) ?? []
+        }
+        .sheet(item: $editing) { record in NavigationStack { ActivityEditor(activity: record) } }
     }
 }
 struct NetWorthView: View {

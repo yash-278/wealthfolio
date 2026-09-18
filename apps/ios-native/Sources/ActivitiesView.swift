@@ -5,6 +5,7 @@ struct ActivitiesView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var textSize
     var accountID: String?
+    var embedded = false
     @State private var records: [Record] = []
     @State private var query = ""
     @State private var selectedAccount = ""
@@ -16,8 +17,8 @@ struct ActivitiesView: View {
     @State private var adding = false
     @State private var deleting: Record?
     @State private var error: String?
-    private var accent: Color { scheme == .dark ? Color(red: 0.62, green: 0.86, blue: 0.83) : Color(red: 0.16, green: 0.46, blue: 0.44) }
-    private var canvas: Color { scheme == .dark ? Color(red: 0.067, green: 0.106, blue: 0.125) : Color(red: 0.96, green: 0.975, blue: 0.98) }
+    private var accent: Color { ThemeStore.shared.palette(scheme).accent }
+    private var canvas: Color { ThemeStore.shared.palette(scheme).canvas }
     private var scope: String { accountID ?? selectedAccount }
     private var scopeName: String { model.accounts.first(where: { $0.id == scope })?["name"].text ?? "All accounts" }
     private struct DayGroup: Identifiable { let id: String; let title: String; var rows: [Record] }
@@ -79,7 +80,7 @@ struct ActivitiesView: View {
             }
         }
         .listStyle(.plain).listSectionSpacing(.compact).environment(\.defaultMinListHeaderHeight, 32).scrollContentBackground(.hidden).background(canvas).tint(accent)
-        .leadingPageTitle("Activities")
+        .leadingPageTitle("Activities", enabled: !embedded)
         .searchable(text: $query, prompt: "Search by asset")
         .toolbar {
             if accountID == nil {
@@ -128,34 +129,10 @@ struct ActivitiesView: View {
             }.fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: false)
         }.foregroundStyle(.primary).padding(.vertical, 6).contentShape(.rect)
     }
-    // Type labels and symbols preserve meaning independently of color.
     private func transactionColor(_ type: String) -> Color {
-        let dark = scheme == .dark
-        switch type {
-        case "DEPOSIT", "CREDIT", "DIVIDEND", "INTEREST":
-            return dark ? Color(red: 0.49, green: 0.84, blue: 0.66) : Color(red: 0.12, green: 0.43, blue: 0.29)
-        case "WITHDRAWAL", "FEE", "TAX":
-            return dark ? Color(red: 1, green: 0.66, blue: 0.57) : Color(red: 0.66, green: 0.25, blue: 0.18)
-        case "BUY":
-            return dark ? Color(red: 0.55, green: 0.76, blue: 1) : Color(red: 0.16, green: 0.38, blue: 0.66)
-        case "SELL":
-            return dark ? Color(red: 0.99, green: 0.78, blue: 0.43) : Color(red: 0.53, green: 0.35, blue: 0.08)
-        case "TRANSFER_IN", "TRANSFER_OUT":
-            return dark ? Color(red: 0.76, green: 0.68, blue: 0.97) : Color(red: 0.45, green: 0.32, blue: 0.68)
-        default: return accent
-        }
+        activityTint(type, palette: ThemeStore.shared.palette(scheme))
     }
-    private func symbol(_ type: String) -> String {
-        switch type {
-        case "DEPOSIT", "TRANSFER_IN", "CREDIT": "arrow.down.left"
-        case "WITHDRAWAL", "TRANSFER_OUT": "arrow.up.right"
-        case "BUY": "cart"
-        case "SELL": "tag"
-        case "DIVIDEND", "INTEREST": "plus"
-        case "FEE", "TAX": "receipt"
-        default: "doc.text"
-        }
-    }
+    private func symbol(_ type: String) -> String { activitySymbol(type) }
     private func load(reset: Bool) async {
         guard reset || !loading else { return }
         let token = UUID(); requestID = token; loading = true
@@ -219,7 +196,7 @@ struct ActivityEditor: View {
         }.navigationTitle(activity == nil ? "New transaction" : "Edit transaction")
         .navigationBarTitleDisplayMode(.inline)
         .scrollContentBackground(.hidden)
-        .background(scheme == .dark ? Color(red: 0.067, green: 0.106, blue: 0.125) : Color(red: 0.96, green: 0.975, blue: 0.98))
+        .background(ThemeStore.shared.palette(scheme).canvas)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) { Button(saving ? "Saving…" : "Save") { Task { await save() } }.disabled(saving || accountID.isEmpty || !dateValid) }
@@ -253,5 +230,28 @@ struct ActivityEditor: View {
         }
         do { _ = try await model.mutate("/api/v1/activities", method: activity == nil ? "POST" : "PUT", body: .object(body)); dismiss() }
         catch { self.error = error.localizedDescription }
+    }
+}
+
+// Type labels and symbols preserve meaning independently of color.
+func activityTint(_ type: String, palette: ThemePalette) -> Color {
+    switch type {
+    case "DEPOSIT", "CREDIT", "DIVIDEND", "INTEREST": palette.up
+    case "WITHDRAWAL", "FEE", "TAX": palette.down
+    case "BUY": palette.blue
+    case "SELL": palette.amber
+    case "TRANSFER_IN", "TRANSFER_OUT": palette.purple
+    default: palette.accent
+    }
+}
+func activitySymbol(_ type: String) -> String {
+    switch type {
+    case "DEPOSIT", "TRANSFER_IN", "CREDIT": "arrow.down.left"
+    case "WITHDRAWAL", "TRANSFER_OUT": "arrow.up.right"
+    case "BUY": "cart"
+    case "SELL": "tag"
+    case "DIVIDEND", "INTEREST": "plus"
+    case "FEE", "TAX": "receipt"
+    default: "doc.text"
     }
 }

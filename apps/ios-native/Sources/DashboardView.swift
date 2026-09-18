@@ -249,8 +249,8 @@ struct DashboardView: View {
     @State private var period = 90
     @State private var selectedDate: Date?
     @Namespace private var periodGlass
-    private var accent: Color { scheme == .dark ? Color(red: 0.62, green: 0.86, blue: 0.83) : Color(red: 0.16, green: 0.46, blue: 0.44) }
-    private var canvas: Color { scheme == .dark ? Color(red: 0.067, green: 0.106, blue: 0.125) : Color(red: 0.96, green: 0.975, blue: 0.98) }
+    private var accent: Color { ThemeStore.shared.palette(scheme).accent }
+    private var canvas: Color { ThemeStore.shared.palette(scheme).canvas }
     private var points: [DashboardPoint] {
         guard period != 0 else { return model.dashboardPoints }
         var calendar = Calendar(identifier: .gregorian)
@@ -399,7 +399,7 @@ struct DashboardView: View {
                     metric("Cash balance", key: "cashBalanceBase")
                     metric("Investments", key: "investmentMarketValueBase")
                 }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(scheme == .dark ? Color(red: 0.11, green: 0.165, blue: 0.188) : .white, in: .rect(cornerRadius: 22))
+                    .background(ThemeStore.shared.palette(scheme).surface, in: .rect(cornerRadius: 22))
                 accountsSection
                 GlassEffectContainer(spacing: 12) {
                     HStack(spacing: 12) {

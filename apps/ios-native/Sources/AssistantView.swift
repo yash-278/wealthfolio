@@ -49,6 +49,8 @@ struct ChatView: View {
     @Environment(\.colorScheme) private var scheme
     private var palette: InsightPalette { InsightPalette(scheme: scheme) }
     @State var threadID: String?
+    // Question handed over from another screen; the user still chooses to send it.
+    var draft = ""
     @State private var messages: [Record] = []
     @State private var input = ""
     @State private var sending = false
@@ -89,6 +91,7 @@ struct ChatView: View {
                 }
             }.padding(.horizontal, 16).padding(.vertical, 8)
         }.task { await load() }
+        .onAppear { if input.isEmpty { input = draft } }
     }
     // The role stays readable without color: user messages are trailing and labelled for VoiceOver.
     private func bubble(_ text: String, user: Bool) -> some View {

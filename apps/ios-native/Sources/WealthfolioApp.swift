@@ -13,8 +13,10 @@ import SwiftUI
                 } else { ProgressView("Opening your portfolio…") }
             }
             .environment(model)
+            .preferredColorScheme(ThemeStore.shared.preferredScheme)
             .tint(.accentColor)
             .task { await model.start() }
+            .onChange(of: phase, initial: true) { _, phase in if phase != .inactive { model.sceneChanged(active: phase == .active) } }
             .task(id: phase) {
                 guard phase == .active else { return }
                 while !Task.isCancelled {
@@ -40,14 +42,36 @@ import SwiftUI
 }
 
 struct AppTabs: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        TabView {
-            Tab("Dashboard", systemImage: "chart.xyaxis.line") { NavigationStack { DashboardView() } }
-            Tab("Activities", systemImage: "list.bullet.rectangle") { NavigationStack { ActivitiesView() } }
-            Tab("Insights", systemImage: "chart.bar.xaxis") { NavigationStack { InsightsView() } }
-            Tab("Assistant", systemImage: "sparkles") { NavigationStack { AssistantView() } }
-            Tab("More", systemImage: "square.grid.2x2") { NavigationStack { MoreView() } }
-        }.tint(scheme == .dark ? Color(red: 0.62, green: 0.86, blue: 0.83) : Color(red: 0.16, green: 0.46, blue: 0.44))
+        @Bindable var model = model
+        TabView(selection: $model.tab) {
+            Tab("Today", systemImage: "sun.max", value: AppTab.today) { NavigationStack { TodayView() } }
+            Tab("Portfolio", systemImage: "chart.pie", value: AppTab.portfolio) { NavigationStack { PortfolioView() } }
+            Tab("Plan", systemImage: "target", value: AppTab.plan) { NavigationStack { PlanView() } }
+            Tab("Ask", systemImage: "sparkles", value: AppTab.ask) { NavigationStack { AssistantView() } }
+        }
+        // The bar above the tabs is always in reach: a contextual prompt on the left, add on the right.
+        .tabViewBottomAccessory {
+            HStack(spacing: 8) {
+                if model.captureReviews > 0 {
+                    Button { model.adding = AddRequest(intent: .paste) } label: {
+                        Label("\(model.captureReviews) captured payment\(model.captureReviews == 1 ? "" : "s") to review", systemImage: "text.viewfinder")
+                            .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                    }.buttonStyle(.plain)
+                } else {
+                    Button { model.tab = .ask } label: {
+                        Label("Ask about your money", systemImage: "sparkles")
+                            .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                    }.buttonStyle(.plain)
+                }
+                Button { model.adding = AddRequest() } label: {
+                    Image(systemName: "plus").font(.body.weight(.bold)).frame(width: 30, height: 30)
+                }.buttonStyle(.glassProminent).buttonBorderShape(.circle).accessibilityLabel("Add")
+            }.padding(.leading, 16).padding(.trailing, 6)
+        }
+        .sheet(item: $model.adding) { AddFlow(request: $0) }
+        .tint(ThemeStore.shared.palette(scheme).accent)
     }
 }

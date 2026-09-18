@@ -62,6 +62,7 @@ struct SettingsView: View {
                     }
                 }.disabled(saving || currency.isEmpty)
             }.surfaceRows()
+            Section("Look") { NavigationLink { ThemeSettingsView() } label: { Label("Appearance and theme", systemImage: "paintpalette") } }.surfaceRows()
             Section("Data") { NavigationLink { ExportView() } label: { Label("Export CSV", systemImage: "square.and.arrow.up") } }.surfaceRows()
             Section("Assistant") { NavigationLink { AIProvidersView() } label: { Label("AI providers", systemImage: "sparkles") } }.surfaceRows()
             Section {
