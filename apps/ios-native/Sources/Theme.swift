@@ -126,22 +126,22 @@ struct AmbientBackdrop: View {
         let palette = ThemeStore.shared.palette(scheme)
         let tones = down ? palette.ambientDown : palette.ambientUp
         let canvas = palette.canvas
-        // Dark mode keeps the glow low so text contrast holds.
-        let depth = scheme == .dark ? 0.42 : 0.0
-        let glow = tones.map { $0.mix(with: canvas, by: depth) }
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate / 9
-            let drift = Float(sin(t)) * 0.06, sway = Float(cos(t * 0.8)) * 0.05
+        // A wash, not a poster: tones sit close to the canvas, gather near the top and are gone by mid-screen,
+        // so figures and lists read against a near-plain ground while glass still has colour to pick up.
+        let glow = tones.map { $0.mix(with: canvas, by: scheme == .dark ? 0.68 : 0.5) }
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate / 14
+            let drift = Float(sin(t)) * 0.04, sway = Float(cos(t * 0.8)) * 0.03
             MeshGradient(width: 3, height: 4, points: [
                 [0, 0], [0.5, 0], [1, 0],
-                [0, 0.28 + sway], [0.52 + drift, 0.3 - sway], [1, 0.24 + drift],
-                [0, 0.62 - drift], [0.46 - sway, 0.66 + drift], [1, 0.6 + sway],
+                [0, 0.22 + sway], [0.5 + drift, 0.26 - sway], [1, 0.2 + drift],
+                [0, 0.52 - drift], [0.5 - sway, 0.55 + drift], [1, 0.5 + sway],
                 [0, 1], [0.5, 1], [1, 1],
             ], colors: [
                 glow[0], glow[0].mix(with: glow[1], by: 0.5), glow[1],
-                glow[2].mix(with: glow[0], by: 0.4), glow[1].mix(with: canvas, by: 0.35), glow[1].mix(with: canvas, by: 0.2),
-                canvas.mix(with: glow[2], by: 0.45), canvas.mix(with: glow[0], by: 0.18), canvas.mix(with: glow[1], by: 0.3),
-                canvas, canvas.mix(with: glow[2], by: 0.22), canvas,
+                canvas.mix(with: glow[2], by: 0.55), canvas.mix(with: glow[0], by: 0.35), canvas.mix(with: glow[1], by: 0.5),
+                canvas.mix(with: glow[2], by: 0.12), canvas, canvas.mix(with: glow[1], by: 0.1),
+                canvas, canvas, canvas,
             ], smoothsColors: true)
         }
         .ignoresSafeArea().animation(.smooth(duration: 0.8), value: down).accessibilityHidden(true)

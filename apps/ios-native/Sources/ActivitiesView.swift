@@ -13,6 +13,8 @@ struct ActivitiesView: View {
     @State private var more = false
     @State private var loading = false
     @State private var requestID = UUID()
+    // What the list on screen was loaded for. Coming back to the page with nothing changed needs no request.
+    @State private var loadedKey: String?
     @State private var editing: Record?
     @State private var adding = false
     @State private var deleting: Record?
@@ -44,11 +46,12 @@ struct ActivitiesView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(scopeName).font(.subheadline.weight(.medium))
-                        Text(loading ? "Updating transactions…" : "\(records.count) transactions loaded\(more ? " · more available" : "")")
+                        // Progress shows only while there is nothing to look at; later refreshes swap the rows in quietly.
+                        Text(loading && records.isEmpty ? "Loading transactions…" : "\(records.count) transactions loaded\(more ? " · more available" : "")")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if loading { ProgressView().controlSize(.small) }
+                    if loading && records.isEmpty { ProgressView().controlSize(.small) }
                 }.padding(.vertical, 2)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             if let error {
@@ -100,8 +103,11 @@ struct ActivitiesView: View {
             if !embedded { ToolbarItem(placement: .topBarTrailing) { Button("Add transaction", systemImage: "plus") { adding = true } } }
         }
         .task(id: "\(model.revision)|\(query)|\(scope)") {
+            let key = "\(model.revision)|\(query)|\(scope)"
+            guard key != loadedKey else { return }
             do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
             await load(reset: true)
+            if !Task.isCancelled && error == nil { loadedKey = key }
         }
         .refreshable { await load(reset: true) }
         .sheet(item: $editing) { record in NavigationStack { ActivityEditor(activity: record) } }
