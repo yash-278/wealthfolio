@@ -25,3 +25,23 @@ appearance. C: account-first overview with a compact chart.
 Yash prefers B as the basis for further refinement; final approval is pending.
 After selection, implement the chosen design in SwiftUI/Swift Charts and archive
 the prototype on a throwaway branch. Do not ship these files as application UI.
+
+## Journey prototype (2026-09-18)
+
+Question: if the app is organised around user journeys instead of feature
+pages, what do the most impactful journeys look like on Liquid Glass?
+
+Open http://127.0.0.1:8766/journeys-prototype.html (same server as above).
+`?journey=1|2|3` or arrow keys switch journeys; `&theme=light|dark`;
+`&mood=up|down` tints the ambient backdrop for an up or down day.
+
+1. Come back: Today shows the change since the last visit, what moved it, what
+   happened while away, and goal/spending pace. One tap to the cause.
+2. Add in seconds: detached glass + opens "What happened?" (6 intents + paste a
+   message), then a keypad, then the impact of the entry. Replaces the 13-type
+   form and folds Quick Add in.
+3. Own a holding: price chart with own trades marked, history editable in
+   place, glass Buy more / Sell / Dividend bar.
+
+Proposed tabs: Today, Portfolio, Plan, Ask, plus the detached +. Plan and Ask
+are stubs in this round. Synthetic data, in-memory state. Verdict pending.

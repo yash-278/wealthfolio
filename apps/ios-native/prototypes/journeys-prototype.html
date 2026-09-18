@@ -1,0 +1,421 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Do not ship as app UI.
+  Question: if Steadyfolio is organised around user journeys instead of feature pages,
+  what do the three most impactful journeys look like on iOS 26 Liquid Glass?
+  Three journeys, switchable via ?journey=1|2|3 (and ←/→), &theme=light|dark, &mood=up|down.
+  Synthetic data, in-memory state, no API calls.
+-->
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Steadyfolio — journey prototype</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --page: #070c0e; --ink: #eef6f6; --muted: #a3b6bb; --faint: #6f858b;
+    --canvas: #0e181c; --accent: #9edbd4; --accent-ink: #072522; --blue: #8dc2ff;
+    --up: #7dd6a8; --down: #ffa891; --amber: #f2c078; --purple: #c5b3ff;
+    --glass: linear-gradient(140deg, rgba(255,255,255,.13), rgba(255,255,255,.045));
+    --glass-strong: linear-gradient(140deg, rgba(255,255,255,.2), rgba(255,255,255,.08));
+    --rim: rgba(255,255,255,.2); --spec: rgba(255,255,255,.38); --shade: rgba(0,0,0,.35);
+    --row: rgba(255,255,255,.055); --line: rgba(255,255,255,.09);
+    --b1: #1f8f86; --b2: #2a5fa8; --b3: #3fbf9a;
+  }
+  body.light {
+    --page: #d9e4e7; --ink: #12292f; --muted: #557078; --faint: #8aa0a7;
+    --canvas: #eef5f6; --accent: #2b7570; --accent-ink: #fff; --blue: #2961a8;
+    --up: #1f6e4a; --down: #a8402e; --amber: #9a6214; --purple: #5d45b0;
+    --glass: linear-gradient(140deg, rgba(255,255,255,.72), rgba(255,255,255,.38));
+    --glass-strong: linear-gradient(140deg, rgba(255,255,255,.9), rgba(255,255,255,.6));
+    --rim: rgba(255,255,255,.9); --spec: rgba(255,255,255,1); --shade: rgba(30,70,80,.16);
+    --row: rgba(255,255,255,.5); --line: rgba(20,60,70,.1);
+    --b1: #8fdcd2; --b2: #a9c9f5; --b3: #bdeccb;
+  }
+  body.down { --b1: #b0683a; --b2: #7a4a78; --b3: #c9904a; }
+  body.light.down { --b1: #f5cba4; --b2: #e6c1df; --b3: #f6dfae; }
+
+  body { margin: 0; background: var(--page); color: var(--ink);
+    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    min-height: 100vh; display: flex; justify-content: center; gap: 48px; padding: 28px 28px 110px; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+  .num { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+
+  /* ---------- prototype chrome (not part of the design) ---------- */
+  .notes { width: 340px; flex: none; padding-top: 20px; color: var(--muted); font-size: 14px; }
+  .notes h1 { color: var(--ink); font-size: 22px; margin: 0 0 4px; }
+  .notes h2 { color: var(--ink); font-size: 15px; margin: 22px 0 6px; }
+  .notes ul { padding-left: 18px; margin: 6px 0; } .notes li { margin: 5px 0; }
+  .notes .jbtn { display: block; width: 100%; text-align: left; padding: 12px 14px; border-radius: 14px; margin: 8px 0;
+    border: 1px solid var(--line); }
+  .notes .jbtn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); }
+  .notes .jbtn b { display: block; color: var(--ink); }
+  .notes pre { font: 11px/1.5 ui-monospace, Menlo, monospace; background: rgba(127,127,127,.12); padding: 10px; border-radius: 10px;
+    white-space: pre-wrap; max-height: 170px; overflow: auto; }
+  .switcher { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 99; display: flex; align-items: center; gap: 4px;
+    background: #111; color: #fff; border-radius: 999px; padding: 6px; font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.5); border: 1px solid #333; }
+  .switcher button { min-width: 38px; height: 38px; border-radius: 999px; padding: 0 12px; }
+  .switcher button:hover { background: #2a2a2a; } .switcher .lbl { padding: 0 10px; min-width: 190px; text-align: center; }
+  .switcher .sep { width: 1px; height: 20px; background: #333; margin: 0 4px; }
+  @media (max-width: 880px) { .notes { display: none; } body { padding: 0 0 80px; } .phone { border-radius: 0 !important; width: 100vw !important; height: 100vh !important; } }
+
+  /* ---------- phone ---------- */
+  .phone { width: 393px; height: 852px; flex: none; border-radius: 56px; position: relative; overflow: hidden; background: var(--canvas);
+    box-shadow: 0 0 0 10px #000, 0 0 0 12px #2a2f31, 0 40px 90px rgba(0,0,0,.55); }
+  .ambient { position: absolute; inset: -10%; filter: blur(46px) saturate(130%); transition: all .8s; opacity: .9;
+    background:
+      radial-gradient(38% 30% at 22% 14%, var(--b1), transparent 70%),
+      radial-gradient(40% 28% at 86% 30%, var(--b2), transparent 70%),
+      radial-gradient(46% 30% at 30% 78%, var(--b3), transparent 72%),
+      radial-gradient(40% 26% at 90% 92%, var(--b1), transparent 70%); }
+  body:not(.light) .ambient { opacity: .55; }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 50; display: flex; justify-content: space-between;
+    align-items: center; padding: 14px 34px 0; font-weight: 650; font-size: 15px; pointer-events: none; }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 122px; height: 35px; border-radius: 20px; background: #000; z-index: 51; }
+  .layer { position: absolute; inset: 0; }
+  .screen { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 62px 20px 170px; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+  .screen.pushed { background: var(--canvas); z-index: 5; }
+  .enter { animation: pushIn .38s cubic-bezier(.2,.85,.25,1); } @keyframes pushIn { from { transform: translateX(100%); } }
+  .fade { animation: fadeIn .3s; } @keyframes fadeIn { from { opacity: 0; transform: scale(.985); } }
+
+  /* ---------- Liquid Glass approximation ---------- */
+  .glass { background: var(--glass); border: 1px solid var(--rim); -webkit-backdrop-filter: blur(26px) saturate(190%); backdrop-filter: blur(26px) saturate(190%);
+    box-shadow: inset 0 1px 0 var(--spec), inset 0 -1px 0 rgba(0,0,0,.06), 0 12px 32px var(--shade); }
+  .glass.strong { background: var(--glass-strong); }
+  .glass.tint { background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 88%, white), var(--accent)); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 60%, white); }
+  .card { border-radius: 28px; padding: 20px; margin-bottom: 14px; }
+  .pill { border-radius: 999px; padding: 9px 15px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; }
+  .circle { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  button.glass:active, .tap:active { transform: scale(.97); } button, .tap { transition: transform .15s; }
+  .ic { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .row { display: flex; align-items: center; gap: 12px; } .grow { flex: 1; min-width: 0; } .right { text-align: right; }
+  .muted { color: var(--muted); } .small { font-size: 13px; } .tiny { font-size: 12px; } .up { color: var(--up); } .dn { color: var(--down); }
+  .h { font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 22px 6px 10px; }
+  .title { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin: 6px 4px 16px; }
+  .list { border-radius: 24px; overflow: hidden; background: var(--row); border: 1px solid var(--line); }
+  .list > * { display: flex; align-items: center; gap: 12px; padding: 13px 16px; width: 100%; text-align: left; }
+  .list > * + * { border-top: 1px solid var(--line); }
+  .tile { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; font-weight: 700; font-size: 13px;
+    background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent); color: var(--c, var(--accent)); }
+  .bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 6px; } .bar i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--accent)); }
+
+  .hero-num { font-size: 46px; font-weight: 650; letter-spacing: -.03em; line-height: 1.05; }
+  .chips { display: flex; gap: 6px; margin-top: 14px; } .chips button { flex: 1; padding: 8px 0; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .chips button.on { color: var(--ink); }
+
+  /* tab bar + accessory */
+  .tabwrap { position: absolute; left: 14px; right: 14px; bottom: 22px; z-index: 20; display: flex; gap: 10px; align-items: flex-end; transition: transform .35s, opacity .25s; }
+  .tabwrap.hide { transform: translateY(140px); opacity: 0; }
+  .tabcol { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .accessory { border-radius: 22px; padding: 10px 12px 10px 14px; font-size: 14px; width: 100%; text-align: left; }
+  .tabbar { border-radius: 999px; display: flex; padding: 5px; height: 64px; }
+  .tabbar button { flex: 1; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; font-weight: 600; color: var(--muted); }
+  .tabbar button.on { color: var(--accent); background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .addbtn { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .addbtn .ic { width: 28px; height: 28px; stroke-width: 2.3; }
+  .actionbar { position: absolute; left: 14px; right: 14px; bottom: 26px; z-index: 21; display: flex; gap: 8px; }
+  .actionbar button { flex: 1; height: 54px; border-radius: 999px; font-weight: 650; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  /* sheets */
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.34); z-index: 30; animation: fadeDim .3s; } @keyframes fadeDim { from { opacity: 0; } }
+  .sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 31; border-radius: 40px; padding: 10px 20px 26px; max-height: 88%; overflow-y: auto;
+    animation: sheetUp .42s cubic-bezier(.2,.9,.25,1); scrollbar-width: none; }
+  @keyframes sheetUp { from { transform: translateY(105%); } }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--faint); opacity: .6; margin: 0 auto 14px; }
+  .sheet h3 { font-size: 22px; margin: 4px 4px 4px; letter-spacing: -.01em; } .sheet .sub { margin: 0 4px 16px; }
+  .intents { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .intent { border-radius: 24px; padding: 16px 8px 13px; display: flex; flex-direction: column; align-items: center; gap: 9px; font-weight: 600; font-size: 14px; }
+  .intent .tile { width: 44px; height: 44px; border-radius: 50%; }
+  .keypad { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 14px; }
+  .keypad button { height: 52px; border-radius: 999px; font-size: 23px; font-weight: 500; background: var(--row); border: 1px solid var(--line); }
+  .field { border-radius: 20px; padding: 12px 16px; flex: 1; text-align: left; border: 1.5px solid transparent; background: var(--row); }
+  .field.on { border-color: var(--accent); } .field .v { font-size: 26px; font-weight: 650; }
+  .cta { width: 100%; height: 56px; border-radius: 999px; font-weight: 700; font-size: 17px; margin-top: 14px; }
+  .cta[disabled] { opacity: .4; }
+  textarea { width: 100%; border-radius: 20px; border: 1px solid var(--line); background: var(--row); color: var(--ink); font: inherit; padding: 14px; height: 110px; resize: none; outline: none; }
+  .impact { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .impact .k { grid-column: 1/-1; } .impact b { font-size: 19px; }
+  .check { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; margin: 8px auto 12px; animation: pop .5s cubic-bezier(.3,1.6,.5,1); }
+  .check .ic { width: 34px; height: 34px; stroke-width: 2.6; } @keyframes pop { from { transform: scale(.3); opacity: 0; } }
+  .newflash { animation: flash 1.6s; } @keyframes flash { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } }
+</style>
+
+<aside class="notes" id="notes"></aside>
+<main class="phone" id="phone">
+  <div class="ambient"></div>
+  <div class="island"></div>
+  <div class="statusbar"><span>9:41</span><span style="font-size:13px">5G&nbsp; 87%</span></div>
+  <div class="layer" id="base"></div>
+  <div class="layer" id="stack" style="pointer-events:none"></div>
+  <div id="bars"></div>
+  <div id="sheets"></div>
+</main>
+<div class="switcher" id="switcher"></div>
+
+<script>
+/* ---------------- icons (stand-ins for SF Symbols) ---------------- */
+const P = {
+  plus:'M12 5v14M5 12h14', back:'M15 5l-7 7 7 7', chev:'M9 5l7 7-7 7', x:'M6 6l12 12M18 6L6 18', check:'M5 12.5l4.5 4.5L19 7.5',
+  up:'M7 17L17 7M9 7h8v8', down:'M7 7l10 10M17 9v8H9', eye:'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
+  today:'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z',
+  pie:'M12 3a9 9 0 109 9h-9V3zM15 3.5A9 9 0 0120.5 9H15V3.5z', target:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 11.5v1',
+  spark:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16z',
+  cart:'M4 5h2l2.2 10h9.6L20 8H7', coins:'M12 5c4 0 7 1.3 7 3s-3 3-7 3-7-1.3-7-3 3-3 7-3zM5 8v4c0 1.7 3 3 7 3s7-1.3 7-3V8M5 12v4c0 1.7 3 3 7 3s7-1.3 7-3v-4',
+  inbox:'M12 4v10M8 10l4 4 4-4M4 15v4h16v-4', out:'M12 14V4M8 8l4-4 4 4M4 15v4h16v-4', swap:'M4 8h14l-3-3M20 16H6l3 3', tag:'M4 4h8l8 8-8 8-8-8V4zM8.5 8.5h.01',
+  paste:'M9 4h6v3H9V4zM7 5H5v15h14V5h-2M9 12h6M9 16h4', del:'M21 5H9l-6 7 6 7h12V5zM17 9l-5 6M12 9l5 6', cal:'M4 7h16v13H4V7zM4 11h16M8 4v4M16 4v4',
+  bank:'M3 9l9-5 9 5v2H3V9zM6 11v7M10 11v7M14 11v7M18 11v7M3 20h18', gear:'M12 9a3 3 0 100 6 3 3 0 000-6zM19 12a7 7 0 00-.2-1.6l2-1.5-2-3.4-2.3 1a7 7 0 00-2.7-1.6L13.5 2h-3l-.4 2.9a7 7 0 00-2.7 1.6l-2.3-1-2 3.4 2 1.5a7 7 0 000 3.2l-2 1.5 2 3.4 2.3-1a7 7 0 002.7 1.6l.4 2.9h3l.4-2.9a7 7 0 002.7-1.6l2.3 1 2-3.4-2-1.5c.1-.5.2-1 .2-1.6z',
+  pencil:'M4 20l1-4L16.5 4.5l3 3L8 19l-4 1z', clock:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',
+};
+const ic = (n, s) => `<svg class="ic" viewBox="0 0 24 24" ${s ? `style="${s}"` : ''}><path d="${P[n]}"/></svg>`;
+
+/* ---------------- synthetic data ---------------- */
+const qp = new URLSearchParams(location.search);
+const S = {
+  journey: +qp.get('journey') || 1, theme: qp.get('theme') || 'dark', mood: qp.get('mood') || 'up',
+  tab: 'today', stack: [], sheet: null, hidden: false, period: '1M', captures: 2, cash: 184000, flashId: null,
+};
+let tid = 100;
+const T = (type, qty, price, date) => ({ id: ++tid, type, qty, price, date });
+const H = [
+  { s:'HDFCBANK', n:'HDFC Bank', cls:'Equity', c:'#5aa9ff', price:1742, day:1.31, tx:[T('BUY',30,1580,'12 Mar 2024'),T('BUY',12,1692,'04 Feb 2025')] },
+  { s:'NIFTYBEES', n:'Nifty 50 ETF', cls:'Equity', c:'#7dd6a8', price:268.4, day:0.62, tx:[T('BUY',200,221,'20 Jan 2024'),T('BUY',110,249.2,'15 Nov 2024')] },
+  { s:'PPFCF', n:'Parag Parikh Flexi Cap', cls:'Funds', c:'#c5b3ff', price:82.6, day:0.41, tx:[T('BUY',3200,58.5,'01 Jun 2023'),T('BUY',2000,72.8,'01 Aug 2024')] },
+  { s:'INFY', n:'Infosys', cls:'Equity', c:'#ffa891', price:1518, day:-0.94, tx:[T('BUY',60,1580,'09 Sep 2024')] },
+  { s:'ITC', n:'ITC', cls:'Equity', c:'#f2c078', price:438, day:0.18, tx:[T('BUY',200,402,'18 Jul 2024'),T('DIVIDEND',0,1240,'16 Sep 2026')] },
+  { s:'SGB', n:'Sovereign Gold Bond', cls:'Gold', c:'#ffd76a', price:7420, day:0.27, tx:[T('BUY',20,5926,'11 Dec 2023')] },
+];
+const recompute = h => { const b = h.tx.filter(t => t.type === 'BUY'), sold = h.tx.filter(t => t.type === 'SELL').reduce((a,t) => a + t.qty, 0);
+  const bq = b.reduce((a,t) => a + t.qty, 0); h.avg = bq ? b.reduce((a,t) => a + t.qty * t.price, 0) / bq : 0; h.qty = bq - sold; h.value = h.qty * h.price; h.gain = (h.price - h.avg) * h.qty; };
+H.forEach(recompute);
+const total = () => H.reduce((a,h) => a + h.value, 0) + S.cash;
+const hold = s => H.find(h => h.s === s);
+const inr = (v, d = 0) => '₹' + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d });
+const money = (v, d) => S.hidden ? '••••' : inr(v, d);
+const signed = v => (v < 0 ? '−' : '+') + money(v);
+const pct = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + '%';
+const FEED = [
+  { id:1, ico:'coins', c:'var(--up)', t:'Dividend landed', d:'ITC · ₹1,240 into Zerodha', w:'Tue', go:'ITC' },
+  { id:2, ico:'clock', c:'var(--blue)', t:'Prices refreshed', d:'All 6 holdings · 9:12 am', w:'Today' },
+];
+const INTENTS = [
+  { k:'BUY', l:'Bought', ico:'cart', c:'var(--blue)', asset:1, qty:1 }, { k:'SELL', l:'Sold', ico:'tag', c:'var(--amber)', asset:1, qty:1 },
+  { k:'DIVIDEND', l:'Got paid', ico:'coins', c:'var(--up)', asset:1 }, { k:'DEPOSIT', l:'Added cash', ico:'inbox', c:'var(--up)' },
+  { k:'WITHDRAWAL', l:'Took out', ico:'out', c:'var(--down)' }, { k:'TRANSFER', l:'Moved', ico:'swap', c:'var(--purple)' },
+];
+const intent = k => INTENTS.find(i => i.k === k);
+
+/* ---------------- charts ---------------- */
+function series(n, seed, drift) { let v = 100, a = []; for (let i = 0; i < n; i++) { seed = (seed * 9301 + 49297) % 233280; v += (seed / 233280 - .5 + drift) * 3; a.push(v); } return a; }
+function chart(data, { h = 150, color = 'var(--accent)', marker, dots = [], id = 'g' } = {}) {
+  const w = 340, mn = Math.min(...data), mx = Math.max(...data), X = i => i / (data.length - 1) * w, Y = v => h - 8 - (v - mn) / (mx - mn || 1) * (h - 22);
+  const line = data.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+  const m = marker != null ? `<line x1="${X(marker)}" x2="${X(marker)}" y1="4" y2="${h}" stroke="var(--muted)" stroke-dasharray="3 4" opacity=".7"/>
+    <rect x="${X(marker)}" y="0" width="${w - X(marker)}" height="${h}" fill="${color}" opacity=".07"/>
+    <text x="${X(marker) + 6}" y="13" font-size="10.5" fill="var(--muted)" font-weight="600">SINCE TUE</text>` : '';
+  const ds = dots.map(d => `<circle cx="${X(d.i)}" cy="${Y(data[d.i])}" r="6.5" fill="var(--canvas)" stroke="${d.c}" stroke-width="2.5"/>`).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;display:block;overflow:visible"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="${color}" stop-opacity=".38"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    ${m}<path d="${line}L${w},${h}L0,${h}Z" fill="url(#${id})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round"/>${ds}
+    <circle cx="${w}" cy="${Y(data.at(-1))}" r="4.5" fill="${color}"/></svg>`;
+}
+const ring = (p, c = 'var(--accent)', sz = 54) => { const r = sz / 2 - 5, C = 2 * Math.PI * r;
+  return `<svg width="${sz}" height="${sz}" style="flex:none;transform:rotate(-90deg)"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="6"/>
+  <circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C * p} ${C}"/></svg>`; };
+
+/* ---------------- screens ---------------- */
+const PERIODS = { '1W':[30,7,.12], '1M':[60,21,.1], '3M':[80,5,.09], '1Y':[110,11,.11], 'All':[140,3,.13] };
+function Today() {
+  const upDay = S.mood === 'up', since = upDay ? 18420 : -12680, sp = upDay ? .74 : -.51, [n, seed, dr] = PERIODS[S.period];
+  const data = series(n, seed, upDay ? dr : dr - .06); if (!upDay) { for (let i = n - 8; i < n; i++) data[i] -= (i - n + 9) * .9; }
+  const movers = (upDay ? [['HDFCBANK', 9240], ['NIFTYBEES', 6110], ['INFY', -2310]] : [['INFY', -7400], ['HDFCBANK', -4120], ['SGB', 1180]]);
+  const mxm = Math.max(...movers.map(m => Math.abs(m[1])));
+  return `
+  <div class="row" style="margin:2px 4px 18px"><div class="grow"><div class="small muted" style="font-weight:600">THURSDAY 18 SEP</div>
+    <div style="font-size:26px;font-weight:700;letter-spacing:-.02em">${upDay ? 'Good morning, Yash' : 'Morning, Yash'}</div></div>
+    <button class="glass circle" data-a="hide">${ic('eye')}</button><button class="glass circle" data-a="todo" data-v="Settings, sync, export live behind this avatar">${ic('gear')}</button></div>
+
+  <div class="glass card" style="padding:22px 22px 16px">
+    <div class="small muted" style="font-weight:600">Since you last looked · Tuesday</div>
+    <div class="hero-num num ${since < 0 ? 'dn' : 'up'}" style="margin:6px 0 2px">${signed(since)}</div>
+    <div class="row small"><span class="pill ${since < 0 ? 'dn' : 'up'}" style="padding:3px 9px;background:color-mix(in srgb,currentColor 14%,transparent)">${ic(since < 0 ? 'down' : 'up','width:14px;height:14px')}${pct(sp)}</span>
+      <span class="muted">Portfolio <b class="num" style="color:var(--ink)">${money(total())}</b></span></div>
+    <div style="margin:14px -6px 0">${chart(data, { marker: Math.round(n * .78), color: since < 0 ? 'var(--down)' : 'var(--accent)' })}</div>
+    <div class="chips">${Object.keys(PERIODS).map(p => `<button class="${p === S.period ? 'on glass' : ''}" data-a="period" data-v="${p}">${p}</button>`).join('')}</div>
+  </div>
+
+  <div class="h">What moved it</div>
+  <div class="list">${movers.map(([s, v]) => { const h = hold(s); return `<button class="tap" data-a="holding" data-v="${s}">
+    <span class="tile" style="--c:${h.c}">${s.slice(0,2)}</span><span class="grow"><b>${h.n}</b>
+    <span class="bar" style="--c:${v < 0 ? 'var(--down)' : 'var(--up)'}"><i style="width:${Math.abs(v) / mxm * 100}%"></i></span></span>
+    <span class="right num"><b class="${v < 0 ? 'dn' : 'up'}">${signed(v)}</b><br><span class="tiny muted">${pct(h.day)} today</span></span></button>`; }).join('')}
+    <button class="tap" data-a="ask"><span class="tile" style="--c:var(--purple)">${ic('spark')}</span><span class="grow"><b>Ask why</b><br><span class="small muted">“Why is my portfolio ${upDay ? 'up' : 'down'} this week?”</span></span>${ic('chev','opacity:.4')}</button></div>
+
+  <div class="h">While you were away</div>
+  <div class="list">${FEED.map(f => `<button class="tap ${S.flashId === f.id ? 'newflash' : ''}" ${f.go ? `data-a="holding" data-v="${f.go}"` : ''}>
+    <span class="tile" style="--c:${f.c};border-radius:50%">${ic(f.ico)}</span><span class="grow"><b>${f.t}</b><br><span class="small muted">${f.d}</span></span><span class="tiny muted">${f.w}</span></button>`).join('')}</div>
+
+  <div class="h">Where you're headed</div>
+  <button class="glass card tap row" style="width:100%;text-align:left" data-a="todo" data-v="Goal detail: pace line, contributions, edit target — next round">
+    ${ring(.62)}<span class="grow"><b>House deposit</b><br><span class="small muted">62% of ${money(4000000)} · <span class="up">${money(14000)} ahead of pace</span></span></span>${ic('chev','opacity:.4')}</button>
+  <button class="glass card tap row" style="width:100%;text-align:left" data-a="todo" data-v="Spending month view — next round">
+    ${ring(.71, 'var(--amber)')}<span class="grow"><b>September spending</b><br><span class="small muted">${money(48200)} of usual ${money(68000)} · 12 days left</span></span>${ic('chev','opacity:.4')}</button>`;
+}
+
+function Portfolio() {
+  const groups = [...new Set(H.map(h => h.cls))], tot = total(); let off = 0; const r = 54, C = 2 * Math.PI * r;
+  const cls = groups.map(g => ({ g, v: H.filter(h => h.cls === g).reduce((a,h) => a + h.value, 0), c: H.find(h => h.cls === g).c })).concat([{ g:'Cash', v:S.cash, c:'#9fb3b9' }]);
+  const arcs = cls.map(x => { const len = x.v / tot * C, s = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${x.c}" stroke-width="15" stroke-dasharray="${Math.max(len - 3, 1)} ${C}" stroke-dashoffset="${-off}" stroke-linecap="round"/>`; off += len; return s; }).join('');
+  return `<div class="title">Portfolio</div>
+  <div class="glass card row" style="gap:18px"><svg width="140" height="140" style="flex:none;transform:rotate(-90deg)">${arcs}</svg>
+    <div class="grow"><div class="small muted">Total</div><div class="num" style="font-size:25px;font-weight:650;margin-bottom:8px">${money(tot)}</div>
+    ${cls.map(x => `<div class="row small" style="gap:7px;margin:3px 0"><i style="width:9px;height:9px;border-radius:50%;background:${x.c}"></i><span class="grow">${x.g}</span><span class="num muted">${(x.v / tot * 100).toFixed(0)}%</span></div>`).join('')}</div></div>
+  ${groups.map(g => `<div class="h">${g}</div><div class="list">${H.filter(h => h.cls === g).map(h => `<button class="tap" data-a="holding" data-v="${h.s}">
+    <span class="tile" style="--c:${h.c}">${h.s.slice(0,2)}</span><span class="grow"><b>${h.n}</b><br><span class="small muted num">${h.qty.toLocaleString('en-IN')} × ${inr(h.price, h.price < 1000 ? 1 : 0)}</span></span>
+    <span class="right num"><b>${money(h.value)}</b><br><span class="small ${h.gain < 0 ? 'dn' : 'up'}">${signed(h.gain)}</span></span></button>`).join('')}</div>`).join('')}
+  <div class="h">Cash</div><div class="list"><button class="tap" data-a="add" data-v="DEPOSIT"><span class="tile" style="--c:#9fb3b9">${ic('bank')}</span><span class="grow"><b>Zerodha · cash</b><br><span class="small muted">Tap to add or withdraw</span></span><b class="num">${money(S.cash)}</b></button></div>`;
+}
+
+function Holding(s) {
+  const h = hold(s), data = series(90, s.length * 7 + s.charCodeAt(0), h.gain < 0 ? -.02 : .12), up = h.gain >= 0;
+  const trades = h.tx.filter(t => t.type !== 'DIVIDEND'), dots = trades.map((t, i) => ({ i: Math.min(86, Math.round(10 + i * (70 / Math.max(trades.length - 1, 1)))), c: t.type === 'SELL' ? 'var(--amber)' : 'var(--blue)' }));
+  const share = h.value / total() * 100;
+  return `<div class="row" style="margin-bottom:14px"><button class="glass circle" data-a="pop">${ic('back')}</button><span class="grow"></span>
+    <button class="glass circle" data-a="todo" data-v="Asset info, quote history, notes">${ic('spark')}</button></div>
+  <div class="row" style="margin:0 4px 14px"><span class="tile" style="--c:${h.c};width:46px;height:46px;border-radius:15px">${s.slice(0,2)}</span><div class="grow"><div style="font-size:22px;font-weight:700;letter-spacing:-.01em">${h.n}</div><div class="small muted">${s} · ${h.cls} · Zerodha</div></div></div>
+
+  <div class="glass card"><div class="small muted" style="font-weight:600">Your position</div>
+    <div class="hero-num num" style="font-size:40px;margin:4px 0">${money(h.value)}</div>
+    <div class="small ${up ? 'up' : 'dn'}" style="font-weight:600">${signed(h.gain)} · ${pct((h.price / h.avg - 1) * 100)} all time <span class="muted" style="font-weight:400">· ${pct(h.day)} today</span></div>
+    <div style="margin:14px -6px 4px">${chart(data, { h:130, color: up ? 'var(--accent)' : 'var(--down)', dots, id:'gh' })}</div>
+    <div class="tiny muted row" style="gap:14px"><span class="row" style="gap:5px"><i style="width:9px;height:9px;border-radius:50%;border:2px solid var(--blue)"></i>You bought</span><span class="row" style="gap:5px"><i style="width:9px;height:9px;border-radius:50%;border:2px solid var(--amber)"></i>You sold</span></div></div>
+
+  <div class="row" style="gap:10px;margin-bottom:6px">${[['Shares', h.qty.toLocaleString('en-IN')], ['Avg cost', inr(h.avg, 0)], ['Of portfolio', share.toFixed(1) + '%']].map(([k, v]) =>
+    `<div class="glass" style="flex:1;border-radius:22px;padding:12px 14px"><div class="tiny muted">${k}</div><b class="num" style="font-size:18px">${k === 'Of portfolio' ? v : (S.hidden && k !== 'Shares' ? '••••' : v)}</b></div>`).join('')}</div>
+
+  <div class="h">Your history · tap to edit</div>
+  <div class="list">${[...h.tx].reverse().map(t => { const I = intent(t.type); return `<button class="tap ${S.flashId === t.id ? 'newflash' : ''}" data-a="edit" data-v="${s}:${t.id}">
+    <span class="tile" style="--c:${I.c};border-radius:50%">${ic(I.ico)}</span><span class="grow"><b>${I.l}${t.qty ? ' ' + t.qty.toLocaleString('en-IN') : ''}</b><br><span class="small muted">${t.date}${t.qty ? ' · at ' + inr(t.price, t.price < 1000 ? 1 : 0) : ''}</span></span>
+    <b class="num">${money(t.qty ? t.qty * t.price : t.price)}</b>${ic('pencil','opacity:.35;width:16px;height:16px')}</button>`; }).join('')}</div>`;
+}
+
+const Stub = name => `<div class="title">${name}</div><div class="glass card"><b>Not in this round.</b><p class="muted small" style="margin:8px 0 0">${name === 'Plan'
+  ? 'Goals, spending and net worth merge here as one “am I on track?” surface. Today already previews it under “Where you’re headed”.'
+  : 'The assistant keeps its own tab for long threads, but its real entry points are contextual: “Ask why” on Today, the sparkle on a holding.'}</p></div>`;
+
+/* ---------------- sheets ---------------- */
+function AddSheet() {
+  const f = S.sheet, I = f.kind && intent(f.kind), h = f.asset && hold(f.asset);
+  const head = (t, sub, back) => `<div class="grab"></div><div class="row">${back ? `<button class="circle" style="width:34px;height:34px;margin-left:-6px" data-a="step" data-v="${back}">${ic('back')}</button>` : ''}<h3 class="grow">${t}</h3>
+    <button class="circle glass" style="width:34px;height:34px" data-a="close">${ic('x','width:15px;height:15px')}</button></div><p class="sub muted small">${sub}</p>`;
+  if (f.step === 'intent') return head('What happened?', 'Pick one. You can fix details after.') + `
+    <div class="intents">${INTENTS.map(i => `<button class="intent glass tap" data-a="intent" data-v="${i.k}"><span class="tile" style="--c:${i.c}">${ic(i.ico)}</span>${i.l}</button>`).join('')}</div>
+    <button class="glass tap row" style="width:100%;border-radius:24px;padding:14px 16px;margin-top:10px;text-align:left" data-a="step" data-v="paste">
+      <span class="tile" style="--c:var(--purple);border-radius:50%">${ic('paste')}</span><span class="grow"><b>Paste a bank or broker message</b><br><span class="small muted">We'll read it and fill everything in</span></span>${ic('chev','opacity:.4')}</button>
+    <div class="tiny muted" style="text-align:center;margin-top:14px">Fee · Tax · Split · Adjustment live under <u>More</u></div>`;
+  if (f.step === 'asset') return head(`${I.l} what?`, 'Your holdings first. Search finds anything else.', 'intent') + `
+    <div class="row field" style="margin-bottom:12px;gap:8px"><span class="muted">Search stocks, funds, crypto…</span></div>
+    <div class="list">${H.map(x => `<button class="tap" data-a="asset" data-v="${x.s}"><span class="tile" style="--c:${x.c}">${x.s.slice(0,2)}</span><span class="grow"><b>${x.n}</b><br><span class="small muted num">You hold ${x.qty.toLocaleString('en-IN')}</span></span><span class="num muted">${inr(x.price, x.price < 1000 ? 1 : 0)}</span></button>`).join('')}</div>`;
+  if (f.step === 'amount') { const q = +f.qty || 0, p = +f.price || 0, tot = I.qty ? q * p : p, ok = I.qty ? q > 0 && p > 0 : p > 0;
+    return head(`${f.editId ? 'Edit · ' : ''}${I.l}${h ? ' ' + h.n : ''}`, '', f.editId ? null : (I.asset ? 'asset' : 'intent')).replace('<p class="sub muted small"></p>', '') + `
+    <div class="row" style="gap:8px;margin:12px 0 10px">${I.qty ? `<button class="field ${f.active === 'qty' ? 'on' : ''}" data-a="active" data-v="qty"><div class="tiny muted">Shares</div><div class="v num">${f.qty || '0'}</div></button>` : ''}
+      <button class="field ${f.active === 'price' ? 'on' : ''}" data-a="active" data-v="price"><div class="tiny muted">${I.qty ? 'Price each · live' : 'Amount'}</div><div class="v num">₹${f.price || '0'}</div></button></div>
+    <div class="row small" style="gap:6px;flex-wrap:wrap"><span class="pill glass">${ic('bank','width:15px;height:15px')}Zerodha</span><span class="pill glass">${ic('cal','width:15px;height:15px')}${f.date || 'Today'}</span>
+      ${I.qty ? `<span class="grow right muted">Total <b class="num" style="color:var(--ink);font-size:17px">${inr(tot)}</b></span>` : ''}</div>
+    <div class="keypad">${'1,2,3,4,5,6,7,8,9,.,0,⌫'.split(',').map(k => `<button class="tap num" data-a="key" data-v="${k}">${k === '⌫' ? ic('del','margin:auto;display:block') : k}</button>`).join('')}</div>
+    <button class="cta glass tint tap" data-a="save" ${ok ? '' : 'disabled'}>${f.editId ? 'Save changes' : 'Save'}</button>
+    ${f.editId ? `<button class="cta tap dn" style="margin-top:4px;height:44px;font-size:15px" data-a="delete">Delete this entry</button>` : ''}`; }
+  if (f.step === 'paste') return head('Paste a message', 'SMS, email or broker contract note.', 'intent') + `
+    <textarea id="pasteBox">Your SIP of Rs.10,000.00 in Parag Parikh Flexi Cap Fund has been processed on 17-Sep at NAV 82.60. Units allotted: 121.065 -PPFAS MF</textarea>
+    <button class="cta glass tint tap" data-a="extract">Read it</button>`;
+  if (f.step === 'done') return `<div class="grab"></div><div class="check glass tint">${ic('check')}</div>
+    <h3 style="text-align:center">${f.done.title}</h3><p class="sub muted small" style="text-align:center">${f.done.sub}</p>
+    <div class="glass" style="border-radius:24px;padding:4px 18px">${f.done.rows.map(([k, a, b], i) => `<div class="impact" style="${i ? '' : 'border:0'}"><span class="k tiny muted">${k}</span><span class="num muted">${a}</span>${ic('chev','opacity:.5;width:16px')}<b class="num right">${b}</b></div>`).join('')}</div>
+    <div class="row" style="gap:8px"><button class="cta glass tap" data-a="again">Add another</button><button class="cta glass tint tap" data-a="finish">Done</button></div>`;
+  if (f.step === 'ask') return head('Why is it ' + (S.mood === 'up' ? 'up' : 'down') + '?', 'Assistant · answered from your data') + `
+    <div class="glass" style="border-radius:24px;padding:16px;line-height:1.5">${S.mood === 'up'
+      ? 'Most of the <b class="up">+₹18,420</b> since Tuesday is <b>HDFC Bank</b> (+₹9,240) after its results, plus the broad market lifting your <b>Nifty 50 ETF</b>. Infosys gave back ₹2,310. A ₹1,240 ITC dividend also landed.'
+      : 'IT stocks sold off: <b>Infosys</b> is −₹7,400 of the <b class="dn">−₹12,680</b>. HDFC Bank followed the index down. Gold moved the other way (+₹1,180), which is what it is there for. You are still <b class="up">+11.2%</b> for the year.'}</div>
+    <div class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap">${['Am I too heavy in banks?', 'Show HDFC Bank', 'Continue in Ask'].map(x => `<span class="pill glass small">${x}</span>`).join('')}</div>`;
+  if (f.step === 'note') return head('Next round', f.note);
+  return '';
+}
+
+/* ---------------- render ---------------- */
+const $ = id => document.getElementById(id);
+function renderBase(anim) { $('base').innerHTML = `<div class="screen ${anim ? 'fade' : ''}">${{ today: Today, portfolio: Portfolio, plan: () => Stub('Plan'), ask: () => Stub('Ask') }[S.tab]()}</div>`; }
+function renderStack(anim) { $('stack').style.pointerEvents = S.stack.length ? 'auto' : 'none';
+  const keep = $('stack').firstElementChild?.scrollTop || 0;
+  $('stack').innerHTML = S.stack.map(x => `<div class="screen pushed ${anim ? 'enter' : ''}"><div class="ambient" style="position:absolute;opacity:.35;height:700px"></div><div style="position:relative">${Holding(x)}</div></div>`).join('');
+  if (!anim && $('stack').firstElementChild) $('stack').firstElementChild.scrollTop = keep; }
+function renderBars() { const inDetail = S.stack.length > 0, tabs = [['today','Today','today'],['portfolio','Portfolio','pie'],['plan','Plan','target'],['ask','Ask','spark']];
+  $('bars').innerHTML = `<div class="tabwrap ${inDetail ? 'hide' : ''}"><div class="tabcol">
+    ${S.captures && S.tab === 'today' ? `<button class="accessory glass tap row" data-a="review"><span class="tile" style="--c:var(--purple);width:30px;height:30px;border-radius:50%">${ic('paste','width:16px;height:16px')}</span><span class="grow"><b>${S.captures} captured payments</b> <span class="muted">need a look</span></span>${ic('chev','opacity:.5')}</button>` : ''}
+    <nav class="tabbar glass">${tabs.map(([k, l, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${ic(i,'width:23px;height:23px')}${l}</button>`).join('')}</nav></div>
+    <button class="addbtn glass tint tap" data-a="add" aria-label="Add">${ic('plus')}</button></div>
+  ${inDetail ? `<div class="actionbar fade"><button class="glass tint tap" data-a="addFor" data-v="BUY">${ic('plus')}Buy more</button><button class="glass strong tap" data-a="addFor" data-v="SELL">Sell</button><button class="glass strong tap" data-a="addFor" data-v="DIVIDEND">Dividend</button></div>` : ''}`; }
+function renderSheet(anim) { const el = $('sheets'); if (!S.sheet) { el.innerHTML = ''; return; }
+  if (anim || !el.firstChild) el.innerHTML = `<div class="dim" data-a="close"></div><div class="sheet glass strong"></div>`;
+  el.querySelector('.sheet').innerHTML = AddSheet(); }
+function renderNotes() { const J = [
+    ['Come back', 'Open the app → “what changed since I last looked, and why?” in one screen, one tap to the cause.'],
+    ['Add in seconds', 'Intent first (“What happened?”), keypad second, form never. Ends by showing the impact of what you added.'],
+    ['Own a holding', 'A holding is a story: price + your trades on one chart, history editable in place, Buy/Sell/Dividend always in reach.']];
+  $('notes').innerHTML = `<h1>Steadyfolio journeys</h1><div>Throwaway prototype · synthetic data · CSS glass is an approximation of iOS 26 Liquid Glass.</div>
+    ${J.map((j, i) => `<button class="jbtn ${S.journey === i + 1 ? 'on' : ''}" data-a="journey" data-v="${i + 1}"><b>${i + 1} · ${j[0]}</b>${j[1]}</button>`).join('')}
+    <h2>Structural changes vs today's app</h2><ul>
+      <li>5 feature tabs → <b>Today · Portfolio · Plan · Ask</b> + a detached glass <b>+</b> (iOS 26 trailing tab-bar button).</li>
+      <li>Dashboard’s 3-page pager → one <b>Today</b> narrative: delta since last visit → movers → events → goals.</li>
+      <li>13-type activity form → 6 intents + paste. Quick Add stops being a separate feature.</li>
+      <li>“Needs review” captures → <code>tabViewBottomAccessory</code> above the tab bar.</li>
+      <li>Holdings read-only → history editable in place, glass action bar.</li>
+      <li>Ambient backdrop tints with the day (try <b>mood</b>) so glass has something to refract.</li>
+      <li>More/Settings → gear on Today.</li></ul>
+    <h2>State</h2><pre>${JSON.stringify({ ...S, total: Math.round(total()), holdings: H.map(h => `${h.s} ${h.qty}@${h.avg.toFixed(0)}`) }, null, 1)}</pre>`;
+  $('switcher').innerHTML = `<button data-a="jprev">←</button><span class="lbl">${S.journey} · ${J[S.journey - 1][0]}</span><button data-a="jnext">→</button><span class="sep"></span>
+    <button data-a="theme">${S.theme === 'dark' ? '☾ dark' : '☀ light'}</button><button data-a="mood">${S.mood === 'up' ? '▲ up day' : '▼ down day'}</button>`; }
+function render(o = {}) { document.body.className = `${S.theme === 'light' ? 'light' : ''} ${S.mood === 'down' ? 'down' : ''}`;
+  if (o.base !== false) renderBase(o.base === 'anim'); renderStack(o.stack === 'anim'); renderBars(); renderSheet(o.sheet === 'anim'); renderNotes();
+  const u = new URLSearchParams({ journey: S.journey, theme: S.theme, mood: S.mood }); history.replaceState(null, '', '?' + u); }
+function startJourney(n) { S.journey = n; S.stack = []; S.sheet = null; S.tab = n === 3 ? 'portfolio' : 'today'; if (n === 2) S.sheet = { step: 'intent' }; render({ base: 'anim', sheet: 'anim' }); }
+
+/* ---------------- actions ---------------- */
+const openAmount = (kind, asset, extra = {}) => { const I = intent(kind), h = asset && hold(asset);
+  S.sheet = { step: 'amount', kind, asset, qty: '', price: I.qty && h ? String(h.price) : '', active: I.qty ? 'qty' : 'price', ...extra }; };
+const A = {
+  tab: v => { S.tab = v; S.stack = []; render({ base: 'anim' }); }, hide: () => { S.hidden = !S.hidden; render(); },
+  period: v => { S.period = v; const y = $('base').firstChild.scrollTop; render(); $('base').firstChild.scrollTop = y; },
+  holding: v => { S.stack = [v]; S.sheet = null; render({ base: false, stack: 'anim' }); }, pop: () => { S.stack = []; S.flashId = null; render(); },
+  add: v => { S.sheet = { step: 'intent' }; if (v) openAmount(v); render({ base: false, sheet: 'anim' }); },
+  addFor: v => { openAmount(v, S.stack[0]); render({ base: false, sheet: 'anim' }); },
+  edit: v => { const [s, id] = v.split(':'), t = hold(s).tx.find(t => t.id == id); openAmount(t.type, s, { editId: t.id, qty: t.qty ? String(t.qty) : '', price: String(t.price), date: t.date }); render({ base: false, sheet: 'anim' }); },
+  close: () => { S.sheet = null; render({ base: false }); }, step: v => { S.sheet.step = v; render({ base: false }); },
+  intent: v => { const I = intent(v); if (I.asset) { S.sheet = { step: 'asset', kind: v }; } else openAmount(v); render({ base: false }); },
+  asset: v => { openAmount(S.sheet.kind, v); render({ base: false }); }, active: v => { S.sheet.active = v; S.sheet.fresh = true; render({ base: false }); },
+  key: k => { const f = S.sheet, a = f.active; let s = f.fresh ? '' : f[a]; f.fresh = false;
+    if (k === '⌫') s = s.slice(0, -1); else if (k === '.' ? !s.includes('.') : s.length < 9) s += k; f[a] = s; render({ base: false }); },
+  save: () => { const f = S.sheet, I = intent(f.kind), h = f.asset && hold(f.asset), q = +f.qty || 0, p = +f.price, before = h && { qty: h.qty, avg: h.avg, share: h.value / total() * 100 }, cash0 = S.cash;
+    if (f.editId) { const t = h.tx.find(t => t.id === f.editId), old = (t.qty || 1) * t.price; t.qty = q; t.price = p; S.cash += (t.type === 'BUY' ? 1 : -1) * (old - (q || 1) * p); S.flashId = t.id; }
+    else { if (h) { const t = T(f.kind, q, p, 'Today'); h.tx.push(t); S.flashId = t.id; }
+      S.cash += { BUY: -q * p, SELL: q * p, DIVIDEND: p, DEPOSIT: p, WITHDRAWAL: -p, TRANSFER: 0 }[f.kind];
+      if (!h) { FEED.unshift({ id: ++tid, ico: I.ico, c: I.c, t: I.l, d: `${inr(p)} · Zerodha`, w: 'Now' }); S.flashId = tid; } }
+    if (h) recompute(h);
+    const rows = []; if (h && I.qty) rows.push(['Shares', before.qty.toLocaleString('en-IN'), h.qty.toLocaleString('en-IN')], ['Average cost', inr(before.avg), inr(h.avg)], ['Share of portfolio', before.share.toFixed(1) + '%', (h.value / total() * 100).toFixed(1) + '%']);
+    if (S.cash !== cash0) rows.push(['Cash in Zerodha', inr(cash0), inr(S.cash)]);
+    S.sheet = { step: 'done', asset: f.asset, done: { title: f.editId ? 'Updated' : `${I.l}${h ? ' ' + h.n : ''}`, sub: I.qty ? `${q.toLocaleString('en-IN')} × ${inr(p, p < 1000 ? 1 : 0)} = ${inr(q * p)}` : inr(p), rows } }; render(); },
+  delete: () => { const f = S.sheet, h = hold(f.asset); h.tx = h.tx.filter(t => t.id !== f.editId); recompute(h); S.sheet = null; render(); },
+  again: () => { S.sheet = { step: 'intent' }; render({ base: false }); },
+  finish: () => { const s = S.sheet.asset; S.sheet = null; if (s && !S.stack.length) { S.stack = [s]; render({ stack: 'anim' }); } else render(); },
+  review: () => { S.sheet = { step: 'paste' }; render({ base: false, sheet: 'anim' }); },
+  extract: () => { S.captures = Math.max(0, S.captures - 1); openAmount('BUY', 'PPFCF', { qty: '121.065', price: '82.6', date: '17 Sep' }); render({ base: false }); },
+  ask: () => { S.sheet = { step: 'ask' }; render({ base: false, sheet: 'anim' }); },
+  todo: v => { S.sheet = { step: 'note', note: v }; render({ base: false, sheet: 'anim' }); },
+  journey: v => startJourney(+v), jprev: () => startJourney((S.journey + 1) % 3 + 1), jnext: () => startJourney(S.journey % 3 + 1),
+  theme: () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; render({ base: false }); }, mood: () => { S.mood = S.mood === 'up' ? 'down' : 'up'; render(); },
+};
+document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !el.disabled) A[el.dataset.a](el.dataset.v); });
+document.addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') A.jprev(); if (e.key === 'ArrowRight') A.jnext(); });
+startJourney(S.journey);
+</script>
+</html>
