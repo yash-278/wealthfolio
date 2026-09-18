@@ -24,6 +24,8 @@ import Observation
     var tab = AppTab.today
     var portfolioSection = "Holdings"
     var adding: AddRequest?
+    // Screens with their own bottom actions hide the tab bar while they are open.
+    var barHidden = false
     var captureReviews = 0
     // When the user last left the app. Today measures change from here.
     private(set) var previousVisit = UserDefaults.standard.object(forKey: "native.lastVisit") as? Date
@@ -92,7 +94,7 @@ import Observation
     }
 }
 
-enum AppTab: Hashable { case today, portfolio, plan, ask, add }
+enum AppTab: Hashable { case today, portfolio, plan, ask }
 
 struct AddRequest: Identifiable {
     let id = UUID()

@@ -70,7 +70,7 @@ struct HoldingDetailView: View {
                 }.listRowBackground(palette.surface)
             }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(palette.canvas).tint(palette.accent).leadingPageTitle(holding["instrument"]["symbol"].text.isEmpty ? "Cash" : holding["instrument"]["symbol"].text)
-        .toolbar(.hidden, for: .tabBar)
+        .onAppear { model.barHidden = true }.onDisappear { model.barHidden = false }
         .safeAreaInset(edge: .bottom) {
             if !holding["instrument"]["symbol"].text.isEmpty {
                 GlassEffectContainer(spacing: 8) {

@@ -12,7 +12,7 @@ final class ScreenTourTests: XCTestCase {
     func testTour() {
         let start = app.buttons["Continue"]
         if start.waitForExistence(timeout: 20) { capture("Setup"); start.tap() }
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 30))
         capture("Today empty")
 
         // First account, from the welcome card.
@@ -24,7 +24,7 @@ final class ScreenTourTests: XCTestCase {
 
         // Add in seconds: cash first, then a purchase.
         add("Added cash", keys: ["5", "0", "0", "0", "0", "0"], shot: "Add cash")
-        app.tabBars.buttons["Add"].tap()
+        app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons["Bought"].waitForExistence(timeout: 5)); capture("What happened")
         app.buttons["Bought"].tap()
         let search = app.textFields.firstMatch
@@ -45,16 +45,16 @@ final class ScreenTourTests: XCTestCase {
         capture("Today")
         app.swipeUp(); capture("Today lower"); app.swipeDown()
 
-        app.tabBars.buttons["Portfolio"].tap(); capture("Holdings")
+        app.buttons["Portfolio"].tap(); capture("Holdings")
         let holding = app.buttons.containing(NSPredicate(format: "label CONTAINS 'AAPL'")).firstMatch
         if holding.waitForExistence(timeout: 5) { holding.tap(); capture("Holding"); back() }
         app.buttons["Activity"].firstMatch.tap(); capture("Activity")
         app.buttons["Accounts"].firstMatch.tap(); capture("Accounts")
 
-        app.tabBars.buttons["Plan"].tap(); capture("Plan")
-        app.tabBars.buttons["Ask"].tap(); capture("Ask")
+        app.buttons["Plan"].tap(); capture("Plan")
+        app.buttons["Ask"].tap(); capture("Ask")
 
-        app.tabBars.buttons["Today"].tap()
+        app.buttons["Today"].tap()
         app.buttons["Settings"].firstMatch.tap(); capture("More")
         app.swipeUp()  // the last rows sit behind the bottom bar until scrolled
         open("Settings"); capture("Settings")
@@ -64,7 +64,7 @@ final class ScreenTourTests: XCTestCase {
     }
 
     private func add(_ intent: String, keys: [String], shot: String) {
-        app.tabBars.buttons["Add"].tap()
+        app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons[intent].waitForExistence(timeout: 5), intent)
         app.buttons[intent].tap()
         for key in keys { app.buttons[key].tap() }
