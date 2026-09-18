@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main struct WealthfolioNativeApp: App {
     @State private var model = AppModel()
@@ -44,67 +45,74 @@ import SwiftUI
 struct AppTabs: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
-    @State private var keyboardUp = false
+    private let addSize: CGFloat = 62
+    private var palette: ThemePalette { ThemeStore.shared.palette(scheme) }
     var body: some View {
         @Bindable var model = model
-        // The system bar cannot hold a separate add button, so it is hidden and JourneyBar stands in.
+        // Apple's tab bar keeps its glass lens; it gives up a little width so add can stand apart beside it.
         TabView(selection: $model.tab) {
-            Tab(value: AppTab.today) { NavigationStack { TodayView() }.toolbarVisibility(.hidden, for: .tabBar) }
-            Tab(value: AppTab.portfolio) { NavigationStack { PortfolioView() }.toolbarVisibility(.hidden, for: .tabBar) }
-            Tab(value: AppTab.plan) { NavigationStack { PlanView() }.toolbarVisibility(.hidden, for: .tabBar) }
-            Tab(value: AppTab.ask) { NavigationStack { AssistantView() }.toolbarVisibility(.hidden, for: .tabBar) }
+            Tab("Today", systemImage: "sun.max", value: AppTab.today) { NavigationStack { TodayView() }.background(TabBarInset(trailing: addSize + 10)) }
+            Tab("Portfolio", systemImage: "chart.pie", value: AppTab.portfolio) { NavigationStack { PortfolioView() } }
+            Tab("Plan", systemImage: "target", value: AppTab.plan) { NavigationStack { PlanView() } }
+            Tab("Ask", systemImage: "sparkles", value: AppTab.ask) { NavigationStack { AssistantView() } }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if !model.barHidden && !keyboardUp { JourneyBar() } }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        .overlay(alignment: .bottomTrailing) {
+            if !model.barHidden {
+                Button { model.adding = AddRequest() } label: {
+                    Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(palette.onAccent)
+                        .frame(width: addSize, height: addSize).contentShape(.circle)
+                        .glassEffect(.regular.tint(palette.accent).interactive(), in: .circle)
+                }.buttonStyle(.plain).accessibilityLabel("Add")
+                    .padding(.trailing, 20).padding(.bottom, 21)
+                    .ignoresSafeArea(.container, edges: .bottom).ignoresSafeArea(.keyboard)
+            }
+        }
+        .modifier(ReviewBar(count: model.captureReviews) { model.adding = AddRequest(intent: .paste) })
         .sheet(item: $model.adding) { AddFlow(request: $0) }
         .tint(ThemeStore.shared.palette(scheme).accent)
     }
 }
 
-// Glass tab capsule with add set apart on the right, plus a review strip when captures are waiting.
-private struct JourneyBar: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
-    @ScaledMetric(relativeTo: .caption2) private var height = 56
-    private let tabs: [(AppTab, String, String)] = [(.today, "Today", "sun.max.fill"), (.portfolio, "Portfolio", "chart.pie.fill"), (.plan, "Plan", "target"), (.ask, "Ask", "sparkles")]
-    var body: some View {
-        let palette = ThemeStore.shared.palette(scheme)
-        GlassEffectContainer(spacing: 10) {
-            VStack(spacing: 8) {
-                if model.captureReviews > 0 {
-                    Button { model.adding = AddRequest(intent: .paste) } label: {
-                        HStack {
-                            Label("\(model.captureReviews) captured payment\(model.captureReviews == 1 ? "" : "s") to review", systemImage: "text.viewfinder").font(.subheadline.weight(.medium))
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-                        }.padding(.horizontal, 18).frame(minHeight: 44).contentShape(.capsule).glassEffect(.regular.interactive(), in: .capsule)
-                    }.buttonStyle(.plain)
-                }
-                HStack(spacing: 10) {
-                    HStack(spacing: 0) {
-                        ForEach(tabs, id: \.0) { tab, title, symbol in
-                            let selected = model.tab == tab
-                            Button { model.tab = tab } label: {
-                                VStack(spacing: 3) {
-                                    Image(systemName: symbol).font(.system(size: 19, weight: .medium)).frame(height: 22)
-                                    Text(title).font(.caption2.weight(.semibold))
-                                }
-                                .foregroundStyle(selected ? palette.accent : Color.primary.opacity(0.75))
-                                .frame(maxWidth: .infinity, minHeight: height - 8)
-                                .background { if selected { Capsule().fill(Color.primary.opacity(0.09)) } }
-                                .contentShape(.capsule)
-                            }.buttonStyle(.plain).accessibilityAddTraits(selected ? [.isSelected] : [])
-                        }
-                    }.padding(4).glassEffect(.regular.interactive(), in: .capsule)
-                    Button { model.adding = AddRequest() } label: {
-                        Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(palette.onAccent)
-                            .frame(width: height, height: height).contentShape(.circle)
-                            .glassEffect(.regular.tint(palette.accent).interactive(), in: .circle)
-                    }.buttonStyle(.plain).accessibilityLabel("Add")
+// A bar above the tabs, shown only while captured payments wait for review.
+private struct ReviewBar: ViewModifier {
+    let count: Int
+    let open: () -> Void
+    func body(content: Content) -> some View {
+        // Earlier systems cannot hide the bar; there the add sheet carries the review count instead.
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: count > 0) {
+                Button(action: open) {
+                    HStack {
+                        Label("\(count) captured payment\(count == 1 ? "" : "s") to review", systemImage: "text.viewfinder").font(.subheadline.weight(.medium))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                    }.padding(.horizontal, 16).contentShape(.rect)
+                }.buttonStyle(.plain)
+            }
+        } else { content }
+    }
+}
+
+// Narrows the system tab bar from the trailing edge. UIKit lays the floating bar out inside
+// the tab bar's bounds, so trimming the bounds is enough; layout passes reset it, hence the observer.
+private struct TabBarInset: UIViewControllerRepresentable {
+    let trailing: CGFloat
+    func makeUIViewController(context: Context) -> Controller { Controller(trailing: trailing) }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+    final class Controller: UIViewController {
+        private let trailing: CGFloat
+        private var watch: NSKeyValueObservation?
+        init(trailing: CGFloat) { self.trailing = trailing; super.init(nibName: nil, bundle: nil) }
+        required init?(coder: NSCoder) { fatalError() }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard watch == nil, let bar = tabBarController?.tabBar else { return }
+            watch = bar.layer.observe(\.bounds, options: [.initial, .new]) { [trailing] _, _ in
+                MainActor.assumeIsolated {
+                    guard let width = bar.superview?.bounds.width, abs(bar.frame.width - (width - trailing)) > 0.5 else { return }
+                    bar.frame.size.width = width - trailing
                 }
             }
-        }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 2)
-            .animation(.smooth, value: model.captureReviews > 0)
+        }
     }
 }
