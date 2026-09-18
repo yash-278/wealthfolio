@@ -55,23 +55,28 @@ struct AppTabs: View {
             Tab("Plan", systemImage: "target", value: AppTab.plan) { NavigationStack { PlanView() } }
             Tab("Ask", systemImage: "sparkles", value: AppTab.ask) { NavigationStack { AssistantView() } }
         }
-        // The bar above the tabs carries whatever needs attention, or a prompt to ask.
-        .tabViewBottomAccessory {
-            HStack(spacing: 8) {
-                if model.captureReviews > 0 {
-                    Button { model.adding = AddRequest(intent: .paste) } label: {
-                        Label("\(model.captureReviews) captured payment\(model.captureReviews == 1 ? "" : "s") to review", systemImage: "text.viewfinder")
-                            .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                    }.buttonStyle(.plain)
-                } else {
-                    Button { model.tab = .ask } label: {
-                        Label("Ask about your money", systemImage: "sparkles")
-                            .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                    }.buttonStyle(.plain)
-                }
-            }.padding(.horizontal, 16)
-        }
+        .modifier(ReviewBar(count: model.captureReviews) { model.adding = AddRequest(intent: .paste) })
         .sheet(item: $model.adding) { AddFlow(request: $0) }
         .tint(ThemeStore.shared.palette(scheme).accent)
+    }
+}
+
+// A bar above the tabs, shown only while captured payments wait for review.
+private struct ReviewBar: ViewModifier {
+    let count: Int
+    let open: () -> Void
+    func body(content: Content) -> some View {
+        // Earlier systems cannot hide the bar; there the add sheet carries the review count instead.
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: count > 0) {
+                Button(action: open) {
+                    HStack {
+                        Label("\(count) captured payment\(count == 1 ? "" : "s") to review", systemImage: "text.viewfinder").font(.subheadline.weight(.medium))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                    }.padding(.horizontal, 16).contentShape(.rect)
+                }.buttonStyle(.plain)
+            }
+        } else { content }
     }
 }
