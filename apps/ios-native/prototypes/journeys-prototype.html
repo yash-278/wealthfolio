@@ -174,7 +174,7 @@ const ic = (n, s) => `<svg class="ic" viewBox="0 0 24 24" ${s ? `style="${s}"` :
 const qp = new URLSearchParams(location.search);
 const S = {
   journey: +qp.get('journey') || 1, theme: qp.get('theme') || 'dark', mood: qp.get('mood') || 'up',
-  tab: 'today', stack: [], sheet: null, hidden: false, period: '1M', captures: 2, cash: 184000, flashId: null,
+  tab: 'today', view: 'holdings', filter: 'All', stack: [], sheet: null, hidden: false, period: '1M', captures: 2, cash: 184000, flashId: null,
 };
 let tid = 100;
 const T = (type, qty, price, date) => ({ id: ++tid, type, qty, price, date });
@@ -186,12 +186,14 @@ const H = [
   { s:'ITC', n:'ITC', cls:'Equity', c:'#f2c078', price:438, day:0.18, tx:[T('BUY',200,402,'18 Jul 2024'),T('DIVIDEND',0,1240,'16 Sep 2026')] },
   { s:'SGB', n:'Sovereign Gold Bond', cls:'Gold', c:'#ffd76a', price:7420, day:0.27, tx:[T('BUY',20,5926,'11 Dec 2023')] },
 ];
+const LEDGER = [T('DEPOSIT',0,40000,'01 Sep 2026'), T('WITHDRAWAL',0,12000,'22 Aug 2026'), T('DEPOSIT',0,40000,'01 Aug 2026')];
+const when = d => d === 'Today' ? Date.now() : Date.parse(/\d{4}/.test(d) ? d : d + ' 2026');
 const recompute = h => { const b = h.tx.filter(t => t.type === 'BUY'), sold = h.tx.filter(t => t.type === 'SELL').reduce((a,t) => a + t.qty, 0);
   const bq = b.reduce((a,t) => a + t.qty, 0); h.avg = bq ? b.reduce((a,t) => a + t.qty * t.price, 0) / bq : 0; h.qty = bq - sold; h.value = h.qty * h.price; h.gain = (h.price - h.avg) * h.qty; };
 H.forEach(recompute);
 const total = () => H.reduce((a,h) => a + h.value, 0) + S.cash;
 const hold = s => H.find(h => h.s === s);
-const inr = (v, d = 0) => '₹' + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d });
+const inr = (v, d = 0) => '₹' + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: d });
 const money = (v, d) => S.hidden ? '••••' : inr(v, d);
 const signed = v => (v < 0 ? '−' : '+') + money(v);
 const pct = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + '%';
@@ -260,7 +262,8 @@ function Today() {
 
   <div class="h">While you were away</div>
   <div class="list">${FEED.map(f => `<button class="tap ${S.flashId === f.id ? 'newflash' : ''}" ${f.go ? `data-a="holding" data-v="${f.go}"` : ''}>
-    <span class="tile" style="--c:${f.c};border-radius:50%">${ic(f.ico)}</span><span class="grow"><b>${f.t}</b><br><span class="small muted">${f.d}</span></span><span class="tiny muted">${f.w}</span></button>`).join('')}</div>
+    <span class="tile" style="--c:${f.c};border-radius:50%">${ic(f.ico)}</span><span class="grow"><b>${f.t}</b><br><span class="small muted">${f.d}</span></span><span class="tiny muted">${f.w}</span></button>`).join('')}
+    <button class="tap" data-a="activity" style="justify-content:center;color:var(--accent);font-weight:600">See all activity</button></div>
 
   <div class="h">Where you're headed</div>
   <button class="glass card tap row" style="width:100%;text-align:left" data-a="tab" data-v="plan">
@@ -273,14 +276,32 @@ function Portfolio() {
   const groups = [...new Set(H.map(h => h.cls))], tot = total(); let off = 0; const r = 54, C = 2 * Math.PI * r;
   const cls = groups.map(g => ({ g, v: H.filter(h => h.cls === g).reduce((a,h) => a + h.value, 0), c: H.find(h => h.cls === g).c })).concat([{ g:'Cash', v:S.cash, c:'#9fb3b9' }]);
   const arcs = cls.map(x => { const len = x.v / tot * C, s = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${x.c}" stroke-width="15" stroke-dasharray="${Math.max(len - 3, 1)} ${C}" stroke-dashoffset="${-off}" stroke-linecap="round"/>`; off += len; return s; }).join('');
-  return `<div class="title">Portfolio</div>
-  <div class="glass card row" style="gap:18px"><svg width="140" height="140" style="flex:none;transform:rotate(-90deg)">${arcs}</svg>
+  const seg = `<div class="title">Portfolio</div><div class="glass chips" style="border-radius:999px;padding:4px;margin:0 0 16px">${[['holdings','Holdings'],['activity','Activity']].map(([k, l]) =>
+    `<button class="${S.view === k ? 'on glass strong' : ''}" style="padding:9px 0;font-size:14px" data-a="view" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (S.view === 'activity') return seg + Activity();
+  return seg + `<div class="glass card row" style="gap:18px"><svg width="140" height="140" style="flex:none;transform:rotate(-90deg)">${arcs}</svg>
     <div class="grow"><div class="small muted">Total</div><div class="num" style="font-size:25px;font-weight:650;margin-bottom:8px">${money(tot)}</div>
     ${cls.map(x => `<div class="row small" style="gap:7px;margin:3px 0"><i style="width:9px;height:9px;border-radius:50%;background:${x.c}"></i><span class="grow">${x.g}</span><span class="num muted">${(x.v / tot * 100).toFixed(0)}%</span></div>`).join('')}</div></div>
   ${groups.map(g => `<div class="h">${g}</div><div class="list">${H.filter(h => h.cls === g).map(h => `<button class="tap" data-a="holding" data-v="${h.s}">
     <span class="tile" style="--c:${h.c}">${h.s.slice(0,2)}</span><span class="grow"><b>${h.n}</b><br><span class="small muted num">${h.qty.toLocaleString('en-IN')} × ${inr(h.price, h.price < 1000 ? 1 : 0)}</span></span>
     <span class="right num"><b>${money(h.value)}</b><br><span class="small ${h.gain < 0 ? 'dn' : 'up'}">${signed(h.gain)}</span></span></button>`).join('')}</div>`).join('')}
   <div class="h">Cash</div><div class="list"><button class="tap" data-a="add" data-v="DEPOSIT"><span class="tile" style="--c:#9fb3b9">${ic('bank')}</span><span class="grow"><b>Zerodha · cash</b><br><span class="small muted">Tap to add or withdraw</span></span><b class="num">${money(S.cash)}</b></button></div>`;
+}
+
+const FILTERS = { All: null, Trades: ['BUY','SELL'], Income: ['DIVIDEND'], Cash: ['DEPOSIT','WITHDRAWAL','TRANSFER'] };
+function Activity() {
+  const all = [...H.flatMap(h => h.tx.map(t => ({ ...t, h }))), ...LEDGER].sort((a, b) => when(b.date) - when(a.date));
+  const month = all.filter(t => when(t.date) >= Date.parse('01 Sep 2026')), sum = (k) => month.filter(t => k.includes(t.type)).reduce((a, t) => a + (t.qty || 1) * t.price, 0);
+  const rows = all.filter(t => !FILTERS[S.filter] || FILTERS[S.filter].includes(t.type)), groups = {};
+  rows.forEach(t => { const k = t.date === 'Today' ? 'Today' : new Date(when(t.date)).toLocaleString('en-GB', { month: 'long', year: 'numeric' }); (groups[k] ||= []).push(t); });
+  return `<div class="glass card row" style="padding:16px 18px">${[['Invested', sum(['BUY']), ''], ['Income', sum(['DIVIDEND']), 'up'], ['Cash in', sum(['DEPOSIT']), '']].map(([k, v, c]) =>
+      `<div class="grow"><div class="tiny muted">${k} · Sep</div><b class="num ${c}" style="font-size:17px">${money(v)}</b></div>`).join('')}</div>
+  <div class="row field" style="margin-bottom:10px;padding:10px 16px"><input data-search placeholder="Search activity" style="all:unset;flex:1;color:var(--ink)"></div>
+  <div class="row" style="gap:6px;margin-bottom:4px">${Object.keys(FILTERS).map(k => `<button class="pill small ${S.filter === k ? 'glass tint' : 'glass'}" style="padding:7px 14px" data-a="filter" data-v="${k}">${k}</button>`).join('')}</div>
+  ${Object.entries(groups).map(([k, ts]) => `<div class="h">${k}</div><div class="list">${ts.map(t => { const I = intent(t.type); return `<button class="tap ${S.flashId === t.id ? 'newflash' : ''}" data-row data-a="edit" data-v="${t.h ? t.h.s : ''}:${t.id}">
+    <span class="tile" style="--c:${I.c};border-radius:50%">${ic(I.ico)}</span><span class="grow"><b>${I.l}${t.qty ? ' ' + t.qty.toLocaleString('en-IN') : ''}${t.h ? ' ' + t.h.n : ''}</b><br>
+    <span class="small muted">${t.date}${t.qty ? ' · at ' + inr(t.price, t.price < 1000 ? 1 : 0) : ' · Zerodha'}</span></span><b class="num">${money((t.qty || 1) * t.price)}</b></button>`; }).join('')}</div>`).join('')}
+  <div class="tiny muted" style="text-align:center;margin-top:16px">Tap any entry to edit or delete · Import CSV lives under ${ic('gear','width:13px;height:13px;vertical-align:-2px')}</div>`;
 }
 
 function Holding(s) {
@@ -402,6 +423,7 @@ function renderNotes() { const J = [
       <li>“Needs review” captures → <code>tabViewBottomAccessory</code> above the tab bar.</li>
       <li>Holdings read-only → history editable in place, glass action bar.</li>
       <li>Ambient backdrop tints with the day (try <b>mood</b>) so glass has something to refract.</li>
+      <li>Activities tab → <b>Portfolio ▸ Activity</b> ledger (search, filter, edit) + “See all activity” on Today.</li>
       <li>More/Settings → gear on Today.</li></ul>
     <h2>State</h2><pre>${JSON.stringify({ ...S, total: Math.round(total()), holdings: H.map(h => `${h.s} ${h.qty}@${h.avg.toFixed(0)}`) }, null, 1)}</pre>`;
   $('switcher').innerHTML = `<button data-a="jprev">←</button><span class="lbl">${S.journey} · ${J[S.journey - 1][0]}</span><button data-a="jnext">→</button><span class="sep"></span>
@@ -420,7 +442,9 @@ const A = {
   holding: v => { S.stack = [v]; S.sheet = null; render({ base: false, stack: 'anim' }); }, pop: () => { S.stack = []; S.flashId = null; render(); },
   add: v => { S.sheet = { step: 'intent' }; if (v) openAmount(v); render({ base: false, sheet: 'anim' }); },
   addFor: v => { openAmount(v, S.stack[0]); render({ base: false, sheet: 'anim' }); },
-  edit: v => { const [s, id] = v.split(':'), t = hold(s).tx.find(t => t.id == id); openAmount(t.type, s, { editId: t.id, qty: t.qty ? String(t.qty) : '', price: String(t.price), date: t.date }); render({ base: false, sheet: 'anim' }); },
+  view: v => { S.view = v; render({ base: 'anim' }); }, filter: v => { S.filter = v; render(); },
+  activity: () => { S.tab = 'portfolio'; S.view = 'activity'; S.stack = []; render({ base: 'anim' }); },
+  edit: v => { const [s, id] = v.split(':'), t = (s ? hold(s).tx : LEDGER).find(t => t.id == id); openAmount(t.type, s || undefined, { editId: t.id, fresh: true, qty: t.qty ? String(t.qty) : '', price: String(t.price), date: t.date }); render({ base: false, sheet: 'anim' }); },
   close: () => { S.sheet = null; render({ base: false }); }, step: v => { S.sheet.step = v; render({ base: false }); },
   intent: v => { const I = intent(v); if (I.asset) { S.sheet = { step: 'asset', kind: v }; } else openAmount(v); render({ base: false }); },
   asset: v => { openAmount(S.sheet.kind, v); render({ base: false }); }, active: v => { S.sheet.active = v; S.sheet.fresh = true; render({ base: false }); },
@@ -430,17 +454,17 @@ const A = {
   save: () => { if (S.sheet.kind === 'GOAL') { const g = G.find(g => g.id === S.sheet.goalId), old = g.target, p0 = g.saved / old; g.target = +S.sheet.price; S.flashId = 'g' + g.id;
       S.sheet = { step: 'done', done: { title: 'Target updated', sub: g.n, rows: [['Target', inr(old), inr(g.target)], ['Progress', (p0 * 100).toFixed(0) + '%', Math.min(g.saved / g.target * 100, 100).toFixed(0) + '%']] } }; return render(); }
     const f = S.sheet, I = intent(f.kind), h = f.asset && hold(f.asset), q = +f.qty || 0, p = +f.price, before = h && { qty: h.qty, avg: h.avg, share: h.value / total() * 100 }, cash0 = S.cash;
-    if (f.editId) { const t = h.tx.find(t => t.id === f.editId), old = (t.qty || 1) * t.price; t.qty = q; t.price = p; S.cash += (t.type === 'BUY' ? 1 : -1) * (old - (q || 1) * p); S.flashId = t.id; }
+    if (f.editId) { const t = (h ? h.tx : LEDGER).find(t => t.id === f.editId), old = (t.qty || 1) * t.price; t.qty = q; t.price = p; S.cash += (t.type === 'TRANSFER' ? 0 : ['BUY','WITHDRAWAL'].includes(t.type) ? 1 : -1) * (old - (q || 1) * p); S.flashId = t.id; }
     else { if (h) { const t = T(f.kind, q, p, 'Today'); h.tx.push(t); S.flashId = t.id; }
       S.cash += { BUY: -q * p, SELL: q * p, DIVIDEND: p, DEPOSIT: p, WITHDRAWAL: -p, TRANSFER: 0 }[f.kind];
-      if (!h) { FEED.unshift({ id: ++tid, ico: I.ico, c: I.c, t: I.l, d: `${inr(p)} · Zerodha`, w: 'Now' }); S.flashId = tid; } }
+      if (!h) { LEDGER.push(T(f.kind, 0, p, 'Today')); FEED.unshift({ id: ++tid, ico: I.ico, c: I.c, t: I.l, d: `${inr(p)} · Zerodha`, w: 'Now' }); S.flashId = tid; } }
     if (h) recompute(h);
     const rows = []; if (h && I.qty) rows.push(['Shares', before.qty.toLocaleString('en-IN'), h.qty.toLocaleString('en-IN')], ['Average cost', inr(before.avg), inr(h.avg)], ['Share of portfolio', before.share.toFixed(1) + '%', (h.value / total() * 100).toFixed(1) + '%']);
     if (S.cash !== cash0) rows.push(['Cash in Zerodha', inr(cash0), inr(S.cash)]);
     S.sheet = { step: 'done', asset: f.asset, done: { title: f.editId ? 'Updated' : `${I.l}${h ? ' ' + h.n : ''}`, sub: I.qty ? `${q.toLocaleString('en-IN')} × ${inr(p, p < 1000 ? 1 : 0)} = ${inr(q * p)}` : inr(p), rows } }; render(); },
-  delete: () => { const f = S.sheet, h = hold(f.asset); h.tx = h.tx.filter(t => t.id !== f.editId); recompute(h); S.sheet = null; render(); },
+  delete: () => { const f = S.sheet, h = f.asset && hold(f.asset); if (h) { h.tx = h.tx.filter(t => t.id !== f.editId); recompute(h); } else LEDGER.splice(LEDGER.findIndex(t => t.id === f.editId), 1); S.sheet = null; render(); },
   again: () => { S.sheet = { step: 'intent' }; render({ base: false }); },
-  finish: () => { const s = S.sheet.asset; S.sheet = null; if (s && !S.stack.length) { S.stack = [s]; render({ stack: 'anim' }); } else render(); },
+  finish: () => { const s = S.sheet.asset; S.sheet = null; if (s && !S.stack.length && !(S.tab === 'portfolio' && S.view === 'activity')) { S.stack = [s]; render({ stack: 'anim' }); } else render(); },
   review: () => { S.sheet = { step: 'paste' }; render({ base: false, sheet: 'anim' }); },
   extract: () => { S.captures = Math.max(0, S.captures - 1); openAmount('BUY', 'PPFCF', { qty: '121.065', price: '82.6', date: '17 Sep' }); render({ base: false }); },
   ask: () => { S.sheet = { step: 'ask' }; render({ base: false, sheet: 'anim' }); },
@@ -449,6 +473,8 @@ const A = {
   theme: () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; render({ base: false }); }, mood: () => { S.mood = S.mood === 'up' ? 'down' : 'up'; render(); },
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !el.disabled) A[el.dataset.a](el.dataset.v); });
+document.addEventListener('input', e => { if (!e.target.matches('[data-search]')) return; const q = e.target.value.toLowerCase();
+  document.querySelectorAll('[data-row]').forEach(r => r.style.display = r.innerText.toLowerCase().includes(q) ? '' : 'none'); });
 document.addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') A.jprev(); if (e.key === 'ArrowRight') A.jnext(); });
 startJourney(S.journey);
 </script>

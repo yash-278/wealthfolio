@@ -49,4 +49,6 @@ a stub. Synthetic data, in-memory state.
 Verdict (Yash, 2026-09-18): go with this design. Hero label is "Since Tuesday"
 (weekday / "this morning" / "yesterday" / date), not "Since you last looked".
 Plan tab added after approval: on-track summary with net worth, goals with pace
-and keypad target editing, month spending.
+and keypad target editing, month spending. The full activity list lives at
+Portfolio > Activity (search, type filters, tap to edit/delete), linked from
+Today via "See all activity"; no separate tab.
