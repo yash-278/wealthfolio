@@ -79,7 +79,7 @@ struct HoldingDetailView: View {
                     HStack(spacing: 8) {
                         Button { model.adding = AddRequest(intent: .buy, holding: holding) } label: { Label("Buy", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.glassProminent)
                         Button { model.adding = AddRequest(intent: .sell, holding: holding) } label: { Text("Sell").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.glass)
-                        Button { model.adding = AddRequest(intent: .income, holding: holding) } label: { Text("Dividend").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.glass)
+                        Button { model.adding = AddRequest(intent: .dividend, holding: holding) } label: { Text("Dividend").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.glass)
                     }.font(.subheadline.weight(.semibold))
                 }.padding(.horizontal, Metrics.page).padding(.bottom, 8)
             }

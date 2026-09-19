@@ -15,15 +15,28 @@ final class ScreenTourTests: XCTestCase {
         XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 30))
         capture("Today empty")
 
-        // First account, from the welcome card.
+        // A bank account first, from the welcome card: everyday money lives there.
         app.buttons["Add account"].firstMatch.tap(); capture("New account")
-        let name = app.textFields["Account name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap(); name.typeText("Tour account")
-        app.buttons["Save"].tap()
+        account("Tour bank", type: "Cash")
 
-        // Add in seconds: cash first, then a purchase.
-        add("Added cash", keys: ["5", "0", "0", "0", "0", "0"], shot: "Add cash")
+        // Add in seconds: money in, two spends at the same place (the second should remember its category), then a purchase.
+        cash("Received", keys: ["5", "0", "0", "0", "0", "0"], payee: nil, category: "Employ", shot: "Received")
+        cash("Spent", keys: ["4", "5", "0"], payee: "Corner cafe", category: "Food", shot: "Spent")
+        cash("Spent", keys: ["1", "2", "0"], payee: "Corner cafe", category: "Food", shot: "Spent again")
+        // A brokerage account, then money moved into it and a purchase from it.
+        app.buttons["Portfolio"].tap()
+        app.buttons["Accounts"].firstMatch.tap()
+        app.buttons["Add account"].firstMatch.tap()
+        account("Tour broker", type: nil)
+        app.buttons["Today"].tap()
+        app.buttons["Add"].tap()
+        XCTAssertTrue(app.buttons["Moved"].waitForExistence(timeout: 5))
+        app.buttons["Moved"].tap()
+        for key in ["2", "0", "0", "0", "0", "0"] { app.buttons[key].tap() }
+        capture("Move money")
+        app.buttons["Save"].tap()
+        if app.buttons["Done"].waitForExistence(timeout: 30) { capture("Moved done"); app.buttons["Done"].tap() }
+
         app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons["Bought"].waitForExistence(timeout: 5)); capture("What happened")
         app.buttons["Bought"].tap()
@@ -65,15 +78,37 @@ final class ScreenTourTests: XCTestCase {
         back(); back(); back(); capture("Today in Dusk")
     }
 
-    private func add(_ intent: String, keys: [String], shot: String) {
+    private func account(_ title: String, type: String?) {
+        let name = app.textFields["Account name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText(title)
+        if let type {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Type'")).firstMatch.tap()
+            app.buttons[type].firstMatch.tap()
+        }
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 15))
+    }
+    private func cash(_ intent: String, keys: [String], payee: String?, category: String, shot: String) {
         app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons[intent].waitForExistence(timeout: 5), intent)
         app.buttons[intent].tap()
         for key in keys { app.buttons[key].tap() }
-        capture(shot)
-        app.buttons["Save"].tap()
+        capture(shot + " amount")
+        app.buttons["Next"].tap()
+        if let payee {
+            let field = app.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.tap(); field.typeText(payee + "\n")
+        }
+        let enable = app.buttons["Turn on for this account"]
+        if enable.waitForExistence(timeout: 3) { capture(shot + " tracking off"); enable.tap() }
+        let tile = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", category)).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), category)
+        capture(shot + " category")
+        tile.tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 30))
-        capture(shot + " impact")
+        capture(shot + " done")
         app.buttons["Done"].tap()
     }
     private func open(_ title: String) {
