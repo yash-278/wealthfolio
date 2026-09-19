@@ -325,7 +325,7 @@ struct DashboardView: View {
                     Button("Add account", systemImage: "plus") { adding = true }
                     Button("Sync now", systemImage: "arrow.triangle.2.circlepath") { Task { await model.synchronize() } }
                     Button("Update prices", systemImage: "arrow.clockwise") { Task {
-                        do { _ = try await model.mutate("/api/v1/portfolio/update") } catch { model.error = error.localizedDescription }
+                        do { _ = try await model.mutate("/api/v1/portfolio/update", body: .object([:])) } catch { model.error = error.localizedDescription }
                     } }
                     Button("Spending settings", systemImage: "slider.horizontal.3") { spendingSetup = true }
                 }

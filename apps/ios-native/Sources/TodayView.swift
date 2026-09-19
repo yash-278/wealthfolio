@@ -71,6 +71,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: Metrics.section) {
                 greeting
                 if model.accounts.isEmpty { welcome } else {
+                    if model.calculationIssue != nil { catchingUp }
                     hero
                     if !movers.isEmpty { moversSection }
                     activitySection
@@ -101,6 +102,14 @@ struct TodayView: View {
             Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))).font(.footnote.weight(.semibold)).textCase(.uppercase).foregroundStyle(.secondary)
             Text(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening").font(.title.weight(.bold))
         }.padding(.horizontal, 4).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+    // Shown while the engine cannot total the accounts. An update is already under way; rebuild is the manual way out.
+    private var catchingUp: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Bringing your portfolio up to date", systemImage: "arrow.triangle.2.circlepath").font(.subheadline.weight(.semibold))
+            Text("Your entries are safe. Figures return once every account is valued to today.").font(.footnote).foregroundStyle(.secondary)
+            Button("Rebuild now") { Task { await model.rebuild() } }.buttonStyle(.glass).font(.footnote.weight(.semibold))
+        }.glassCard(padding: 16)
     }
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 16) {
