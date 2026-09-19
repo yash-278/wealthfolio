@@ -57,6 +57,12 @@ struct AddFlow: View {
     @State private var categories: [Record] = []
     @State private var recentPayees: [String] = []
     @State private var filed: Record?
+    // Category picking: the group that is open, the search text, and naming a new one.
+    @State private var opened: Record?
+    @State private var find = ""
+    @State private var naming = false
+    @State private var newName = ""
+    @AppStorage("add.recentCategories") private var recentStore = ""
     // Accounts whose cash entries can be filed. Nil until loaded.
     @State private var tracked: Set<String>?
     @State private var notice: String?
@@ -353,31 +359,7 @@ struct AddFlow: View {
                         Button { Task { await track() } } label: { Text("Turn on for this account").frame(maxWidth: .infinity, minHeight: 32) }
                             .buttonStyle(.glassProminent).disabled(saving)
                     }.padding(16).background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 20))
-                } else {
-                Text(intent == .spent ? "Tap what it was for to save" : "Tap where it came from to save").sectionHeader()
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                    ForEach(sortedCategories) { category in
-                        let tint = category["color"].text.isEmpty ? palette.accent : Color(hex: String(category["color"].text.drop { $0 == "#" }.prefix(6)))
-                        let hot = category.id == suggested
-                        Button { Task { await save(category: category) } } label: {
-                            VStack(spacing: 7) {
-                                Image(systemName: categorySymbol(category["icon"].text)).font(.body.weight(.semibold)).foregroundStyle(tint)
-                                    .frame(width: 40, height: 40).background(tint.opacity(0.16), in: .circle)
-                                Text(category["name"].text).font(.caption.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
-                            }.frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 4)
-                                .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 20))
-                                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(hot ? palette.accent : .clear, lineWidth: 2))
-                                .overlay(alignment: .topTrailing) {
-                                    if hot {
-                                        Text("Last time").font(.system(size: 9, weight: .bold)).padding(.horizontal, 6).padding(.vertical, 2)
-                                            .background(palette.accent, in: .capsule).foregroundStyle(palette.onAccent).offset(x: -6, y: -6)
-                                    }
-                                }
-                                .contentShape(.rect)
-                        }.buttonStyle(.plain).disabled(saving)
-                    }
-                }
-                }
+                } else { categoryPicker }
                 Button { Task { await save(category: nil) } } label: {
                     Text(saving ? "Saving…" : banks(account) ? "Save without a category" : "Save").frame(maxWidth: .infinity, minHeight: 32)
                 }.buttonStyle(.glass).disabled(saving)
@@ -386,19 +368,147 @@ struct AddFlow: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(intent == .spent ? "What was it for?" : "Where from?")
         .task(id: intent) { await loadFiling() }
+        .alert(opened.map { "New in " + $0["name"].text } ?? "New category", isPresented: $naming) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) {}
+            Button("Create and save") { Task { await create() } }
+        } message: { Text("It is created on your device and used for this entry.") }
     }
-    // The suggestion leads; everything else keeps the order the user set on their server.
-    private var sortedCategories: [Record] {
-        let top = categories.filter { $0["parentId"].text.isEmpty }.sorted { ($0["sortOrder"].decimal ?? 0) < ($1["sortOrder"].decimal ?? 0) }
-        guard let suggested, let lead = top.first(where: { $0.id == suggested }) else { return top }
-        return [lead] + top.filter { $0.id != suggested }
+    // Search reaches every level at once; otherwise groups open into their subcategories.
+    @ViewBuilder private var categoryPicker: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search categories", text: $find).autocorrectionDisabled().submitLabel(.search)
+            if !find.isEmpty { Button("Clear search", systemImage: "xmark.circle.fill") { find = "" }.labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain) }
+        }.padding(.horizontal, 14).frame(minHeight: 44).background(Color.primary.opacity(0.06), in: .capsule)
+        let term = find.trimmingCharacters(in: .whitespaces)
+        if !term.isEmpty {
+            let matches = categories.filter { $0["name"].text.localizedCaseInsensitiveContains(term) }
+            VStack(spacing: 0) {
+                ForEach(matches) { category in
+                    Button { Task { await save(category: category) } } label: {
+                        HStack(spacing: 12) {
+                            categoryBadge(category, size: 36)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(category["name"].text).font(.body.weight(.medium))
+                                if let group = parent(of: category) { Text("in " + group["name"].text).font(.caption).foregroundStyle(.secondary) }
+                            }
+                            Spacer()
+                        }.padding(.horizontal, 14).padding(.vertical, 10).contentShape(.rect)
+                    }.buttonStyle(.plain).disabled(saving)
+                    Divider().padding(.leading, 62)
+                }
+                Button { newName = term; naming = true } label: {
+                    Label("Create “\(term)”" + (opened.map { " in " + $0["name"].text } ?? ""), systemImage: "plus.circle.fill")
+                        .font(.body.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading).padding(14).contentShape(.rect)
+                }.buttonStyle(.plain).foregroundStyle(palette.accent)
+            }.background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 20))
+        } else if let opened {
+            Button { withAnimation(.snappy) { self.opened = nil } } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left").font(.footnote.weight(.semibold))
+                    Text("All categories").font(.footnote.weight(.semibold))
+                    Text("·  " + opened["name"].text).font(.footnote).foregroundStyle(.secondary)
+                }.padding(.horizontal, 6).frame(minHeight: 32).contentShape(.rect)
+            }.buttonStyle(.plain).foregroundStyle(palette.accent)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                categoryTile(opened, title: "General", caption: nil)
+                ForEach(children(of: opened)) { categoryTile($0, title: nil, caption: nil) }
+                newTile("New in " + opened["name"].text)
+            }
+        } else {
+            let quick = quickPicks
+            if !quick.isEmpty {
+                Text("Recent").sectionHeader()
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    ForEach(quick) { categoryTile($0, title: nil, caption: parent(of: $0)?["name"].text, direct: true) }
+                }
+            }
+            Text(intent == .spent ? "What was it for?" : "Where did it come from?").sectionHeader()
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(topLevel) { categoryTile($0, title: nil, caption: nil) }
+                newTile("New category")
+            }
+        }
+    }
+    private var topLevel: [Record] { categories.filter { $0["parentId"].text.isEmpty }.sorted { ($0["sortOrder"].decimal ?? 0) < ($1["sortOrder"].decimal ?? 0) } }
+    private func children(of group: Record) -> [Record] { categories.filter { $0["parentId"].text == group.id }.sorted { ($0["sortOrder"].decimal ?? 0) < ($1["sortOrder"].decimal ?? 0) } }
+    private func parent(of category: Record) -> Record? { categories.first { $0.id == category["parentId"].text } }
+    // One-tap shortcuts: what this payee was filed under last time, then whatever was used most recently.
+    private var quickPicks: [Record] {
+        var ids = recentStore.split(separator: ",").map(String.init)
+        if let suggested { ids.removeAll { $0 == suggested }; ids.insert(suggested, at: 0) }
+        return ids.prefix(3).compactMap { id in categories.first { $0.id == id } }
+    }
+    private func tint(of category: Record) -> Color {
+        let own = category["color"].text.isEmpty ? parent(of: category)?["color"].text ?? "" : category["color"].text
+        return own.isEmpty ? palette.accent : Color(hex: String(own.drop { $0 == "#" }.prefix(6)))
+    }
+    private func categoryBadge(_ category: Record, size: CGFloat) -> some View {
+        let symbol = categorySymbol(category["icon"].text) ?? parent(of: category).flatMap { categorySymbol($0["icon"].text) } ?? "tag"
+        return Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(tint(of: category))
+            .frame(width: size, height: size).background(tint(of: category).opacity(0.16), in: .circle)
+    }
+    // A group with subcategories opens; anything else, and every shortcut, saves straight away.
+    private func categoryTile(_ category: Record, title: String?, caption: String?, direct: Bool = false) -> some View {
+        let inside = title == nil && !direct ? children(of: category).count : 0
+        let hot = category.id == suggested && direct
+        return Button {
+            if inside > 0 { withAnimation(.snappy) { opened = category } } else { Task { await save(category: category) } }
+        } label: {
+            VStack(spacing: 6) {
+                categoryBadge(category, size: 40)
+                Text(title ?? category["name"].text).font(.caption.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2)
+                Text(hot ? "Last time" : caption ?? (inside > 0 ? "\(inside) inside ›" : " ")).font(.caption2)
+                    .foregroundStyle(hot ? palette.accent : Color.secondary).lineLimit(1)
+            }.frame(maxWidth: .infinity, minHeight: 96).padding(.vertical, 10).padding(.horizontal, 4)
+                .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 20))
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(hot ? palette.accent : .clear, lineWidth: 2))
+                .contentShape(.rect)
+        }.buttonStyle(.plain).disabled(saving)
+            .accessibilityLabel(title ?? category["name"].text).accessibilityHint(inside > 0 ? "Shows \(inside) subcategories" : "Saves the entry")
+    }
+    private func newTile(_ label: String) -> some View {
+        Button { newName = ""; naming = true } label: {
+            VStack(spacing: 6) {
+                Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(palette.accent)
+                    .frame(width: 40, height: 40).background(palette.accent.opacity(0.12), in: .circle)
+                Text(label).font(.caption.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2)
+                Text(" ").font(.caption2)
+            }.frame(maxWidth: .infinity, minHeight: 96).padding(.vertical, 10).padding(.horizontal, 4)
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.primary.opacity(0.15), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+                .contentShape(.rect)
+        }.buttonStyle(.plain).foregroundStyle(palette.accent)
+    }
+    // A category made mid-entry is made to be used, so it files the entry too.
+    private func create() async {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, let taxonomy = intent.taxonomy else { return }
+        saving = true
+        let slug = name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }
+        var body: [String: JSONValue] = ["taxonomyId": .string(taxonomy), "name": .string(name),
+            "key": .string(String(slug) + "_" + UUID().uuidString.prefix(6).lowercased()),
+            "color": .string(opened?["color"].text.isEmpty == false ? opened!["color"].text : "#" + palette.accent.hex),
+            "sortOrder": .number(Decimal((opened.map(children) ?? topLevel).count + 1))]
+        if let opened { body["parentId"] = .string(opened.id) }
+        do {
+            let made = Record(try await model.engine.request("/api/v1/taxonomies/categories", method: "POST", body: .object(body)))
+            categories.append(made); find = ""; saving = false
+            await save(category: made)
+        } catch { saving = false; self.error = error.localizedDescription }
     }
     // Categories carry Lucide icon names from the web app; map the seeded ones to SF Symbols.
-    private func categorySymbol(_ lucide: String) -> String {
+    private func categorySymbol(_ lucide: String) -> String? {
         ["Home": "house", "ShoppingCart": "cart", "UtensilsCrossed": "fork.knife", "Car": "car", "ShoppingBag": "bag", "Film": "film",
          "Heart": "heart", "FileText": "doc.text", "User": "person", "GraduationCap": "graduationcap", "Plane": "airplane", "Gift": "gift",
          "CreditCard": "creditcard", "Briefcase": "briefcase", "TrendingUp": "chart.line.uptrend.xyaxis", "PiggyBank": "banknote",
-         "Laptop": "laptopcomputer", "Coffee": "cup.and.saucer", "Fuel": "fuelpump", "Wallet": "wallet.bifold"][lucide] ?? "tag"
+         "Laptop": "laptopcomputer", "Coffee": "cup.and.saucer", "Fuel": "fuelpump", "Wallet": "wallet.bifold", "AlertCircle": "exclamationmark.circle",
+         "Award": "rosette", "Banknote": "banknote", "Building": "building.2", "Calendar": "calendar", "Code": "chevron.left.forwardslash.chevron.right",
+         "DollarSign": "dollarsign", "Dumbbell": "dumbbell", "Eye": "eye", "Gamepad2": "gamecontroller", "Globe": "globe", "Lightbulb": "lightbulb",
+         "Palette": "paintpalette", "ParkingCircle": "parkingsign.circle", "Percent": "percent", "Phone": "phone", "Pill": "pills", "Receipt": "receipt",
+         "RotateCcw": "arrow.counterclockwise", "Shield": "shield", "Shirt": "tshirt", "Smartphone": "iphone", "Smile": "face.smiling", "Sofa": "sofa",
+         "Stethoscope": "stethoscope", "Target": "target", "Train": "tram", "Truck": "truck.box", "Tv": "tv", "Wifi": "wifi", "Wine": "wineglass",
+         "Wrench": "wrench.and.screwdriver"][lucide]
     }
     private func loadFiling() async {
         guard let taxonomy = intent.taxonomy else { return }
@@ -510,7 +620,7 @@ struct AddFlow: View {
         before = current
         step = .amount
     }
-    private func enterCategory() { error = nil; step = .category }
+    private func enterCategory() { error = nil; opened = nil; find = ""; step = .category }
     private func back() {
         if step == .category { step = .amount }
         else if step == .amount && intent.needsAsset && request.holding == nil { step = .asset }
@@ -524,7 +634,7 @@ struct AddFlow: View {
             tracked = (tracked ?? []).union([accountID]); error = nil
         } catch { self.error = error.localizedDescription }
     }
-    private func reset() { notice = nil; asset = nil; quantity = ""; price = ""; payee = ""; filed = nil; error = nil; query = ""; step = .intent }
+    private func reset() { opened = nil; find = ""; notice = nil; asset = nil; quantity = ""; price = ""; payee = ""; filed = nil; error = nil; query = ""; step = .intent }
     private func save(category: Record?) async {
         saving = true; defer { saving = false }
         let stamp = ISO8601DateFormatter().string(from: date)
@@ -564,6 +674,7 @@ struct AddFlow: View {
                     if kept != nil, !name.isEmpty { var map = memory; map[name.lowercased()] = category.id; remembered = (try? JSONEncoder().encode(map)) ?? Data() }
                 }
                 filed = kept
+                if let kept { recentStore = ([kept.id] + recentStore.split(separator: ",").map(String.init).filter { $0 != kept.id }).prefix(6).joined(separator: ",") }
             }
             UserDefaults.standard.set(accountID, forKey: accountKey)
             error = nil; step = .done

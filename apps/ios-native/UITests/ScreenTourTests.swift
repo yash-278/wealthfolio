@@ -20,9 +20,14 @@ final class ScreenTourTests: XCTestCase {
         account("Tour bank", type: "Cash")
 
         // Add in seconds: money in, two spends at the same place (the second should remember its category), then a purchase.
-        cash("Received", keys: ["5", "0", "0", "0", "0", "0"], payee: nil, category: "Employ", shot: "Received")
-        cash("Spent", keys: ["4", "5", "0"], payee: "Corner cafe", category: "Food", shot: "Spent")
-        cash("Spent", keys: ["1", "2", "0"], payee: "Corner cafe", category: "Food", shot: "Spent again")
+        cash("Received", keys: ["5", "0", "0", "0", "0", "0"], payee: nil, pick: ["Employ", "Salary"], shot: "Received")
+        cash("Spent", keys: ["4", "5", "0"], payee: "Corner cafe", pick: ["Food", "Coffee"], shot: "Spent")
+        // Same place again: last time's subcategory should be one tap away.
+        cash("Spent", keys: ["1", "2", "0"], payee: "Corner cafe", pick: ["Coffee"], shot: "Spent again")
+        // Search reaches subcategories, and can create what is missing.
+        cash("Spent", keys: ["2", "9", "9"], payee: nil, search: "Subs", pick: ["Subscriptions"], shot: "Spent search")
+        cash("Spent", keys: ["8", "0", "0"], payee: nil, search: "Pet care", pick: ["Create"], confirm: "Create and save", shot: "Spent create")
+
         // A brokerage account, then money moved into it and a purchase from it.
         app.buttons["Portfolio"].tap()
         app.buttons["Accounts"].firstMatch.tap()
@@ -89,24 +94,32 @@ final class ScreenTourTests: XCTestCase {
         app.buttons["Save"].tap()
         XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 15))
     }
-    private func cash(_ intent: String, keys: [String], payee: String?, category: String, shot: String) {
+    private func cash(_ intent: String, keys: [String], payee: String?, search: String? = nil, pick: [String], confirm: String? = nil, shot: String) {
         app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons[intent].waitForExistence(timeout: 5), intent)
         app.buttons[intent].tap()
         for key in keys { app.buttons[key].tap() }
         capture(shot + " amount")
         app.buttons["Next"].tap()
+        let enable = app.buttons["Turn on for this account"]
+        if enable.waitForExistence(timeout: 3) { capture(shot + " tracking off"); enable.tap() }
         if let payee {
             let field = app.textFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             field.tap(); field.typeText(payee + "\n")
         }
-        let enable = app.buttons["Turn on for this account"]
-        if enable.waitForExistence(timeout: 3) { capture(shot + " tracking off"); enable.tap() }
-        let tile = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", category)).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: 10), category)
-        capture(shot + " category")
-        tile.tap()
+        if let search {
+            let field = app.textFields["Search categories"]
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.tap(); field.typeText(search + "\n")
+        }
+        for (index, label) in pick.enumerated() {
+            let tile = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+            XCTAssertTrue(tile.waitForExistence(timeout: 10), label)
+            capture(shot + " pick \(index + 1)")
+            tile.tap()
+        }
+        if let confirm { XCTAssertTrue(app.buttons[confirm].waitForExistence(timeout: 5)); app.buttons[confirm].tap() }
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 30))
         capture(shot + " done")
         app.buttons["Done"].tap()
